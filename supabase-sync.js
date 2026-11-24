@@ -17,7 +17,7 @@ let currentUser = null;
 let onSyncReady = null;
 let onRemoteUpdate = null;
 let syncChannel = null;
-let processingOutbox = null;
+const outboxWorkers = new Map();
 let fullSyncWorker = null;
 const accountGuards = new Map();
 function raceGuard(accountId = currentUser?.id) {
@@ -36,6 +36,12 @@ function accountOutbox(accountId) {
 function activeAccount(accountId) { return currentUser?.id === accountId; }
 let deferOutboxProcessing = false;
 let retryTimer = null;
+let retryDelay = 5000;
+const MAX_RETRY_DELAY = 60000;
+const REQUEST_TIMEOUT = 15000;
+const MAX_PARALLEL_WRITES = 3;
+let regularAuthInit = null;
+let authRetryAllowed = false;
 let lastSyncAt = null;
 let pageInitSyncDone = false;
 let explicitSignOut = false;
@@ -69,9 +75,16 @@ function getSupabaseConfig() {
 function loadScript(src) {
   return new Promise((resolve, reject) => {
     const script = document.createElement("script");
+    const finish = error => {
+      clearTimeout(timeout);
+      script.onload = script.onerror = null;
+      if (error) { script.remove(); reject(error); }
+      else resolve();
+    };
+    const timeout = setTimeout(() => finish(new DOMException('同步 SDK 加载超时', 'AbortError')), REQUEST_TIMEOUT);
     script.src = src;
-    script.onload = resolve;
-    script.onerror = reject;
+    script.onload = () => finish();
+    script.onerror = () => finish(new Error('同步 SDK 加载失败'));
     document.head.appendChild(script);
   });
 }
@@ -89,13 +102,51 @@ function writeOutbox(outbox) {
   localStorage.setItem(SYNC_OUTBOX_KEY, JSON.stringify(outbox));
 }
 
+function browserOnline() { return typeof navigator === 'undefined' || navigator.onLine !== false; }
+
+function hasPendingWrites() {
+  const accountId = currentUser?.id || localStorage.getItem(LAST_ACCOUNT_KEY);
+  return !!accountId && accountOutbox(accountId).length > 0;
+}
+
+function clearOutboxRetry() {
+  if (retryTimer !== null) clearTimeout(retryTimer);
+  retryTimer = null;
+}
+
+function scheduleOutboxRetry() {
+  if (retryTimer !== null || explicitSignOut || !browserOnline() || !hasPendingWrites() || (!currentUser && !authRetryAllowed)) return;
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    void resumeOutbox();
+  }, retryDelay);
+  retryDelay = Math.min(retryDelay * 2, MAX_RETRY_DELAY);
+}
+
+// 恢复触发只发待处理的原子写入，不重新全量读取或迁移本地快照。
+function resumeOutbox(immediate = false) {
+  if (explicitSignOut || deferOutboxProcessing || !browserOnline() || regularAuthInit || !hasPendingWrites()) return;
+  if (!immediate && retryTimer !== null) return;
+  if (currentUser && sb) return processOutbox();
+  if (!authRetryAllowed) return;
+  clearOutboxRetry();
+  return initSupabase({ restoreAccountOnly: true });
+}
+
+window.addEventListener?.('online', () => { void resumeOutbox(true); });
+window.addEventListener?.('pageshow', event => { if (event.persisted) void resumeOutbox(true); });
+document.addEventListener?.('visibilitychange', () => {
+  if (document.visibilityState === 'visible') void resumeOutbox(true);
+});
+
 function queueOperation(operation) {
   const accountId = currentUser?.id || localStorage.getItem(LAST_ACCOUNT_KEY) || null;
   const queued = { operationId: operation.operationId || operationId(), createdAt: isoNow(), ...operation, accountId };
   const next = SyncCore.enqueue(readOutbox(), queued);
   writeOutbox(next);
   raceGuard(accountId).pending(queued);
-  if (syncStatus === "online" && !deferOutboxProcessing) processOutbox();
+  updateSyncIndicator();
+  void resumeOutbox();
   return next.at(-1);
 }
 
@@ -106,6 +157,9 @@ function attachBusinessAuthListener(client, generation) {
       if (generation !== authInitGeneration || sb !== client) return;
       if (event === "SIGNED_OUT" || (event === "TOKEN_REFRESHED" && !session)) {
         currentUser = null;
+        authRetryAllowed = false;
+        clearOutboxRetry();
+        retryDelay = 5000;
         syncStatus = "offline";
         if (syncChannel) { sb.removeChannel(syncChannel); syncChannel = null; }
         updateSyncIndicator();
@@ -118,18 +172,36 @@ function attachBusinessAuthListener(client, generation) {
         if (userChanged) setupRealtime();
         updateSyncIndicator();
         if (typeof window.updateAuthUI === "function") window.updateAuthUI();
+        if (userChanged || event === 'TOKEN_REFRESHED') {
+          // 等 SDK 释放认证锁后再发请求；切换账号后旧事件不得启动写入。
+          setTimeout(() => {
+            if (generation === authInitGeneration && sb === client && activeAccount(session.user.id)) void resumeOutbox(true);
+          }, 0);
+        }
       }
     });
     authStateUnsubscribe = () => subscription.unsubscribe();
 }
 
+function initSupabase(options = {}) {
+  if (options.authCallback) return initializeSupabase(options);
+  if (regularAuthInit) return regularAuthInit;
+  regularAuthInit = initializeSupabase(options).then(ok => {
+    regularAuthInit = null;
+    if (ok) void resumeOutbox(true);
+    else scheduleOutboxRetry();
+    return ok;
+  });
+  return regularAuthInit;
+}
 
-async function initSupabase({ authCallback = false, signal, callbackKeys = [] } = {}) {
+async function initializeSupabase({ authCallback = false, signal, callbackKeys = [], restoreAccountOnly = false } = {}) {
   const generation = ++authInitGeneration;
   const inactive = () => signal?.aborted || generation !== authInitGeneration;
   if (!SUPABASE_CONFIG.url || !SUPABASE_CONFIG.anonKey) {
     syncStatus = "offline"; updateSyncIndicator(); return false;
   }
+  if (!authCallback) authRetryAllowed = true;
   syncStatus = "connecting"; updateSyncIndicator();
   try {
     if (!window.supabase) await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.min.js");
@@ -137,7 +209,7 @@ async function initSupabase({ authCallback = false, signal, callbackKeys = [] } 
     const clientKey = normalizeHeaderValue(SUPABASE_CONFIG.anonKey, "Supabase 公钥");
     const callbackHasCode = authCallback && (new URLSearchParams(window.location.search).has('code') || new URLSearchParams(window.location.hash.replace(/^#/, '')).has('code'));
     if (inactive()) return false;
-    const client = supabase.createClient(clientUrl, clientKey, { auth: { persistSession: true, autoRefreshToken: true, ...(callbackHasCode ? { flowType: 'pkce' } : {}) } });
+    const client = (!authCallback && sb) || supabase.createClient(clientUrl, clientKey, { auth: { persistSession: true, autoRefreshToken: true, ...(callbackHasCode ? { flowType: 'pkce' } : {}) } });
     if (authCallback) {
       // SDK may persist its own auth session; no business listener/user/outbox/realtime yet.
       const cancel = () => { void client.auth.stopAutoRefresh?.(); };
@@ -177,7 +249,7 @@ async function initSupabase({ authCallback = false, signal, callbackKeys = [] } 
     if (session) {
       currentUser = session.user;
       if (!session.user.is_anonymous) markRealAccount(session.user.id);
-    } else if (!localStorage.getItem(LAST_ACCOUNT_KEY)) {
+    } else if (!restoreAccountOnly && !localStorage.getItem(LAST_ACCOUNT_KEY)) {
       const { data: anonymous, error } = await client.auth.signInAnonymously();
       if (inactive()) return false;
       if (error) throw error;
@@ -185,6 +257,9 @@ async function initSupabase({ authCallback = false, signal, callbackKeys = [] } 
     } else {
       // 本机登录过正式账号但会话已失效：不静默降级成匿名账号，数据保留在本机，
       // 提示用户重新登录；登录成功后再把本地数据迁移上云。
+      currentUser = null;
+      authRetryAllowed = false;
+      clearOutboxRetry();
       syncStatus = "offline"; updateSyncIndicator();
       notifyLoginRequired();
       return false;
@@ -197,6 +272,7 @@ async function initSupabase({ authCallback = false, signal, callbackKeys = [] } 
     recordSyncDiagnosticError('auth_init', error);
     // Callback failure/timeout never repairs business storage or activates a client.
     if (authCallback || inactive()) return false;
+    currentUser = null;
     if (!authCallback) console.error("[sync] 初始化失败:", error);
     if (/ByteString|invalid character/i.test(String(error?.message || error))) {
       // 只清理本项目损坏的持久化会话，避免误删其它 Supabase 项目的登录态。
@@ -210,10 +286,15 @@ async function initSupabase({ authCallback = false, signal, callbackKeys = [] } 
 }
 
 async function fetchAllCloudData(accountId = currentUser?.id) {
-  if (!sb || !accountId) return null;
-  const { data: records, error } = await sb.from("workbench_records")
-    .select("module_key,id,data,updated_at,deleted_at").eq("user_id", accountId);
+  const client = sb;
+  if (!client || !accountId) return null;
+  // 两张表没有查询依赖，可以省去一次串行等待；任一失败均不合并部分数据。
+  const [{ data: records, error }, { data: meta, error: metaError }] = await Promise.all([
+    client.from("workbench_records").select("module_key,id,data,updated_at,deleted_at").eq("user_id", accountId),
+    client.from("workbench_meta").select("avatar,pomo_stats,trend_data,home_order,updated_at").eq("user_id", accountId).maybeSingle(),
+  ]);
   if (error) throw error;
+  if (metaError) throw metaError;
   const result = { __rows: records || [] };
   CONFIG.modules.forEach(module => { result[module.key] = []; });
   (records || []).forEach(row => {
@@ -224,10 +305,7 @@ async function fetchAllCloudData(accountId = currentUser?.id) {
     const value = { ...(row.data || {}), id: row.data?.id ?? row.id, updated_at: row.updated_at || row.data?.updated_at };
     (result[row.module_key] ||= []).push(value);
   });
-  const { data: meta, error: metaError } = await sb.from("workbench_meta")
-    .select("avatar,pomo_stats,trend_data,home_order,updated_at").eq("user_id", accountId).maybeSingle();
   result.__metaRow = meta;
-  if (metaError) throw metaError;
   if (meta) {
     result.__avatar = meta.avatar || "";
     result.__pomo = meta.pomo_stats || { count: 0, min: 0 };
@@ -313,14 +391,14 @@ function runFullSync(options = {}) {
   const reason = options.reason;
   if (!new Set(["page_init", "manual"]).has(reason)) return Promise.reject(new Error("不允许的全量同步原因"));
   const accountId = currentUser?.id;
+  if (!sb || !accountId) return Promise.resolve(null);
   if (fullSyncWorker?.accountId === accountId) return fullSyncWorker.promise;
   if (reason === "page_init" && pageInitSyncDone) return Promise.resolve(null);
-  if (!sb || !accountId) return Promise.resolve(null);
   if (reason === "page_init") pageInitSyncDone = true;
   const worker = { accountId };
   worker.promise = (async () => {
     try {
-      await processOutbox();
+      const drained = await processOutbox();
       if (!activeAccount(accountId)) return null;
       const guard = raceGuard(accountId);
       accountOutbox(accountId).forEach(op => guard.pending(op));
@@ -332,7 +410,9 @@ function runFullSync(options = {}) {
       const cloudData = await fetchAllCloudData(accountId);
       if (!activeAccount(accountId)) return null;
       const changed = reconcileCloud(cloudData, accountId, snapshot);
-      lastSyncAt = isoNow(); syncStatus = "online"; updateSyncIndicator();
+      lastSyncAt = isoNow();
+      if (drained) syncStatus = 'online';
+      updateSyncIndicator();
       if (changed && onSyncReady) onSyncReady(cloudData);
       return cloudData;
     } catch (error) {
@@ -376,7 +456,7 @@ async function purgeDemoRecords(options = {}) {
   return { commit: true, removed: targets.length, targets };
 }
 
-async function executeOperation(operation, accountId) {
+async function executeOperation(operation, accountId, client) {
   let table, row, conflict;
   if (operation.type === 'record' || operation.type === 'delete') {
     const deleted = operation.type === 'delete';
@@ -391,9 +471,23 @@ async function executeOperation(operation, accountId) {
     row = { user_id: accountId, [column]: operation.value, updated_at: isoNow() };
     table = 'workbench_meta'; conflict = 'user_id';
   }
-  const { data: result, error } = await sb.from(table).upsert(row, { onConflict: conflict }).select().single();
-  if (error) throw error;
-  return result;
+  // SDK 取令牌也可能卡住；超时释放 worker，并阻止迟到的请求继续发送。
+  const controller = new AbortController();
+  let timeout;
+  const deadline = new Promise((_, reject) => {
+    timeout = setTimeout(() => {
+      controller.abort();
+      reject(new DOMException('同步写入超时', 'AbortError'));
+    }, REQUEST_TIMEOUT);
+  });
+  try {
+    const request = client.from(table).upsert(row, { onConflict: conflict })
+      .select().abortSignal(controller.signal).single();
+    const { data: result, error, status } = await Promise.race([request, deadline]);
+    if (controller.signal.aborted) throw new DOMException('同步写入超时', 'AbortError');
+    if (error) throw Object.assign(new Error(error.message), { code: error.code, status, name: error.name || 'Error' });
+    return result;
+  } finally { clearTimeout(timeout); }
 }
 
 // 从 outbox 里剔掉演示数据的上传操作（修复前排队的老样板数据没有 __seed 标识，靠内容比对识别）
@@ -405,59 +499,102 @@ function dropDemoOperations(outbox) {
   });
 }
 
+// 同一数据库行必须串行：即使两个模块碰巧用了同一个记录 ID，也不能并发覆盖。
+function outboxWriteKey(operation) {
+  return operation.type === 'meta' ? 'meta' : `record:${operation.recordId ?? operation.record?.id}`;
+}
+
 function processOutbox() {
   const accountId = currentUser?.id;
-  if (processingOutbox?.accountId === accountId) return processingOutbox.promise;
-  if (!sb || !accountId || syncStatus !== 'online') return Promise.resolve(false);
-  const worker = { accountId };
+  const client = sb;
+  if (!client || !accountId || explicitSignOut || deferOutboxProcessing || regularAuthInit || !browserOnline()) return Promise.resolve(false);
+  const existing = outboxWorkers.get(accountId);
+  if (existing) { existing.wake?.(); return existing.promise; }
+  clearOutboxRetry();
+  const active = () => activeAccount(accountId) && sb === client && !explicitSignOut;
+  const worker = {};
   worker.promise = (async () => {
     // Defer execution one microtask so callers always observe the shared worker.
     await Promise.resolve();
-    try {
-      while (activeAccount(accountId)) {
-        const all = readOutbox();
-        // Legacy unowned operations are deliberately not adopted into another account.
-        const owned = accountOutbox(accountId);
-        const cleaned = dropDemoOperations(owned);
-        if (cleaned.length !== owned.length) {
-          const removed = new Set(owned.filter(op => !cleaned.includes(op)).map(op => op.operationId));
-          writeOutbox(all.filter(op => !removed.has(op.operationId)));
-        }
-        const operation = cleaned[0];
-        if (!operation) break;
+    const inFlight = new Set(), failed = new Set();
+    let wrote = false, needsRefresh = false, connectionFailed = false;
+
+    async function send(operation, key) {
+      try {
         const guard = raceGuard(accountId);
         guard.pending(operation);
-        const row = await executeOperation(operation, accountId);
+        const row = await executeOperation(operation, accountId, client);
         guard.acknowledge(operation, row);
+        // A newer edit of this record may have replaced the queued operation during the request.
         writeOutbox(readOutbox().filter(item => item.operationId !== operation.operationId));
-        if (!activeAccount(accountId)) break;
-        // RETURNING is the authoritative post-trigger row for this exact write.
-        // Feed only its entity/field: unrelated meta fields may already be newer locally.
+        if (!active()) return;
+        wrote = true;
         if (row?.updated_at) {
           const confirmed = operation.type === 'meta'
             ? { user_id: accountId, updated_at: row.updated_at, [META_FIELDS[operation.field]]: row[META_FIELDS[operation.field]] }
             : row;
           applyRealtimeChange({ table: operation.type === 'meta' ? 'workbench_meta' : 'workbench_records', eventType: 'UPDATE', newRow: confirmed }, accountId);
-        } else {
-          // Old clients / missing RETURNING: one deferred authority read after draining.
-          clearTimeout(retryTimer);
-          retryTimer = setTimeout(() => { if (activeAccount(accountId)) runFullSync({ reason: 'manual' }); }, 0);
+        } else needsRefresh = true;
+      } catch (error) {
+        failed.add(key);
+        if (active()) {
+          recordSyncDiagnosticError('outbox', error);
+          // 明确的连接故障先退避；单条记录的错误不拦其他行。
+          connectionFailed ||= ['auth', 'network', 'rate_limit', 'server'].includes(lastDiagnosticError.category);
+          console.warn('[sync] 原子操作失败:', lastDiagnosticError.category);
+          syncStatus = 'error'; updateSyncIndicator();
         }
+      } finally {
+        inFlight.delete(key);
+        worker.wake?.();
       }
-      if (activeAccount(accountId)) { lastSyncAt = isoNow(); updateSyncIndicator(); }
-      return true;
+    }
+
+    try {
+      while (true) {
+        if (active() && browserOnline() && !connectionFailed && inFlight.size < MAX_PARALLEL_WRITES) {
+          const owned = accountOutbox(accountId);
+          const cleaned = dropDemoOperations(owned);
+          if (cleaned.length !== owned.length) {
+            const kept = new Set(cleaned.map(op => op.operationId));
+            const removed = new Set(owned.filter(op => !kept.has(op.operationId)).map(op => op.operationId));
+            writeOutbox(readOutbox().filter(op => !removed.has(op.operationId)));
+          }
+          for (const operation of cleaned) {
+            const key = outboxWriteKey(operation);
+            if (inFlight.has(key) || failed.has(key)) continue;
+            inFlight.add(key);
+            void send(operation, key);
+            if (inFlight.size === MAX_PARALLEL_WRITES) break;
+          }
+        }
+        if (!inFlight.size) break;
+        // 任意写入完成或新增记录入队，都可以填空位，无需等最慢的那笔。
+        await new Promise(resolve => { worker.wake = resolve; });
+        worker.wake = null;
+      }
+      if (active()) {
+        if (wrote) lastSyncAt = isoNow();
+        if (failed.size) scheduleOutboxRetry();
+        else if (wrote) { retryDelay = 5000; syncStatus = 'online'; }
+        updateSyncIndicator();
+      }
+      return active() && !failed.size;
     } catch (error) {
       recordSyncDiagnosticError('outbox', error);
-      console.error('[sync] 原子操作失败:', error);
-      if (activeAccount(accountId)) {
+      if (active()) {
         syncStatus = 'error'; updateSyncIndicator();
-        clearTimeout(retryTimer);
-        retryTimer = setTimeout(() => { if (activeAccount(accountId)) { syncStatus = 'online'; processOutbox(); } }, 5000);
+        scheduleOutboxRetry();
       }
       return false;
-    } finally { if (processingOutbox === worker) processingOutbox = null; }
+    } finally {
+      outboxWorkers.delete(accountId);
+      if (needsRefresh && active() && retryTimer === null && browserOnline()) {
+        setTimeout(() => { if (active()) void runFullSync({ reason: 'manual' }); }, 0);
+      }
+    }
   })();
-  processingOutbox = worker;
+  outboxWorkers.set(accountId, worker);
   return worker.promise;
 }
 
@@ -734,8 +871,8 @@ let lastDiagnosticError = null;
 function recordSyncDiagnosticError(stage, error) {
   const stages = ['auth_init', 'full_sync', 'outbox', 'access_token', 'settings'];
   const codes = ['401', '403', '408', '429', '500', '502', '503', '504', '42501', '23505', 'PGRST301', 'refresh_token_not_found', 'refresh_token_already_used'];
-  const candidate = error?.code ?? error?.status;
-  const code = codes.find(value => value === candidate || (typeof candidate === 'number' && value === String(candidate))) || 'unknown';
+  const allowedCode = candidate => codes.find(value => value === candidate || (typeof candidate === 'number' && value === String(candidate)));
+  const code = allowedCode(error?.code) || allowedCode(error?.status) || 'unknown';
   // Inspect known browser signatures only; neither the message nor name is retained.
   const networkError = error?.name === 'NetworkError' || (typeof error?.message === 'string'
     && /\b(?:Failed to fetch|Load failed|NetworkError|network request failed)\b/i.test(error.message));

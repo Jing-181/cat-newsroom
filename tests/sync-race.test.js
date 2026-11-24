@@ -7,13 +7,13 @@ const deferred = () => { let resolve; const promise = new Promise(r => { resolve
 const stamp = n => `2026-11-10T00:00:${String(n).padStart(2, '0')}.000Z`;
 function harness() {
   const writes = [], reads = [], storage = new Map();
-  const context = vm.createContext({ SyncCore, structuredClone, console, setTimeout, clearTimeout,
+  const context = vm.createContext({ SyncCore, structuredClone, console, setTimeout, clearTimeout, AbortController,
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k,v) => storage.set(k,v) },
     CONFIG: { storageKey: 'local', modules: [{ key: 'todo' }] }, data: { todo: [], __trend: [0] },
     document: { querySelectorAll: () => [] }, window: {} });
   vm.runInContext(fs.readFileSync(new URL('../supabase-sync.js', import.meta.url), 'utf8'), context);
   context.client = { from(table) { return {
-    upsert(row) { const d = deferred(); writes.push({ ...d, row, table }); return { select: () => ({ single: () => d.promise }) }; },
+    upsert(row) { const d = deferred(); writes.push({ ...d, row, table }); return { select() { return this; }, abortSignal() { return this; }, single: () => d.promise }; },
     select() { return { eq(column, accountId) { const d = deferred(); reads.push({ ...d, table, accountId }); return { then: (...a) => d.promise.then(...a), maybeSingle: () => d.promise }; } }; }
   }; } };
   vm.runInContext("sb = client; currentUser = { id: 'A' }; syncStatus = 'online';", context);
@@ -51,7 +51,8 @@ test('add-delete-undo and delayed tombstones cannot resurrect or erase', async (
 });
 test('shared full worker preserves add ACKed while fetch is in flight',async()=>{
   const h=harness(); const a=h.run("runFullSync({reason:'manual'})"); const b=h.run("runFullSync({reason:'manual'})");
-  assert.equal(a,b); await h.tick(); assert.equal(h.reads.length,1);
+  assert.equal(a,b); await h.tick();
+  assert.deepEqual(h.reads.map(read => read.table), ['workbench_records', 'workbench_meta']);
   h.run("data.todo=[{id:'x',title:'during fetch'}]; syncRecord({moduleKey:'todo',record:data.todo[0]})"); await h.tick(); h.ack(0,2); await h.tick();
   assert.equal(h.run('readOutbox().length'),0);
   h.reads[0].resolve({data:[],error:null}); await h.tick(); h.reads[1].resolve({data:null,error:null}); await a;
