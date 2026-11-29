@@ -840,6 +840,9 @@ button.set-hint:hover { color:var(--module-4); }
 .focus-value { flex:1; min-width:0; height:52px; border:0; background:none; color:var(--ink-text); font-family:var(--font); font-size:40px; line-height:1; letter-spacing:.01em; text-align:center; font-variant-numeric:tabular-nums; }
 /* 上次的数字作为建议摆在这儿：比输入值淡一档，点「完成这组」才落成这次的记录 */
 .focus-value.is-suggest { color:rgba(240,232,213,.42); }
+/* 填错的值只标红，不弹气泡；保存时会点名哪一组哪一项。 */
+.focus-value.is-invalid { color:#e8a18f; }
+.set-fields input.is-invalid { border-color:var(--danger); background:color-mix(in srgb, var(--danger) 7%, var(--surface-card)); }
 .focus-value:focus { outline:none; }
 .focus-value::placeholder { color:rgba(240,232,213,.26); }
 .focus-value::-webkit-outer-spin-button,

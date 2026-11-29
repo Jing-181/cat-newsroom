@@ -9,7 +9,7 @@ import RecordMedia from "./record-media.js";
 import { bindLayer } from "./dialog-contract.js";
 import Toast from "./toast.js";
 import Trace from "./trace.js";
-import { noteImages, createNoteImageQueue } from "./note-images.js";
+import { noteImages, createNoteImageQueue, prepareNoteUpload, noteThumbs } from "./note-images.js";
 
 function mediaFieldHTML(key, d) {
   const layout = d.layout || "default";
@@ -147,6 +147,9 @@ export function quickRecord(key, base, values) {
   if (key === "note") {
     record.images = noteImages(Array.isArray(values.images) ? values : { image: values.image });
     record.image = record.images[0] || "";
+    const thumbs = Array.isArray(values.image_thumbs) ? values.image_thumbs : [];
+    // 与 images 一一对应：没有缩略图的位置留空，渲染时回退原图，旧记录不必迁移。
+    record.image_thumbs = record.images.map((_, index) => (typeof thumbs[index] === "string" ? thumbs[index].trim() : ""));
     record.content = (values.content || "").trim();
     record.date = base.date || isoToday();
     // Legacy title/mood/layout/preset are deliberately retained, never manufactured.
@@ -162,6 +165,13 @@ export function quickRecord(key, base, values) {
 }
 
 let activeQuickEditor = null;
+// 触屏设备不自动聚焦输入框：键盘一弹，弹窗只剩半屏，内容被折两下。
+function prefersTouchKeyboard() {
+  try {
+    return typeof window !== "undefined" && typeof window.matchMedia === "function"
+      && window.matchMedia("(any-pointer: coarse)").matches;
+  } catch (_) { return false; }
+}
 function openQuickEditor(key, item) {
   // Do not create competing editors/draft writers while an upload is in flight.
   if (activeQuickEditor) {
@@ -180,6 +190,7 @@ function openQuickEditor(key, item) {
   const media = key === "note" ? `<div class="field quick-photo"><label>照片（最多 9 张）</label>
     <div id="q-images" class="note-image-editor-grid"></div>
     <div class="quick-photo-actions"><button type="button" class="btn ghost" id="q-upload">${icon("camera", 14)} 添加照片</button>
+    <button type="button" class="btn ghost" id="q-retry" hidden></button>
     <input id="q-file" type="file" accept="image/*" multiple hidden></div>
     <details><summary>使用图片地址</summary><input id="q-image" placeholder="https://…" aria-label="图片地址"><button type="button" class="btn ghost" id="q-add-url">添加地址</button></details>
     <p class="sub">可多选、粘贴或拖入照片，点击保存才上传；未上传文件仅保留在当前窗口。</p><p id="q-upload-status" role="status" aria-live="polite"></p></div>` : `<div class="field quick-photo"><label for="q-image">照片（可选）</label>
@@ -203,7 +214,7 @@ function openQuickEditor(key, item) {
   const el = id => overlay.querySelector(`#q-${id}`);
   const values = () => {
     const result = Object.fromEntries(["title", "group", "note", "priority", "content", "image"].map(k => [k, el(k)?.value]));
-    if (photos) { result.images = photos.urls(); result.image = result.images[0] || ""; }
+    if (photos) { result.images = photos.urls(); result.image_thumbs = photos.thumbs(); result.image = result.images[0] || ""; }
     return result;
   };
   let dirty = false, saved = false, uploading = false, pendingFile = null, draftSafe = false;
@@ -228,6 +239,14 @@ function openQuickEditor(key, item) {
         <button type="button" class="btn ghost" data-photo-remove="${index}" ${uploading ? "disabled" : ""} aria-label="移除第 ${index + 1} 张照片">移除</button></div>`).join("");
       el("upload").textContent = `添加照片（${photos.entries.length}/9）`;
       el("upload").disabled = uploading || photos.entries.length >= 9;
+      // 失败的图不自动丢掉：留住原文件，用这个入口只重传没成功的那几张。
+      const retry = el("retry");
+      if (retry) {
+        const failed = photos.failed.length;
+        retry.hidden = !failed;
+        retry.textContent = `重试上传失败的照片（${failed} 张）`;
+        retry.disabled = uploading;
+      }
       return;
     }
     const url = el("image").value.trim();
@@ -237,7 +256,8 @@ function openQuickEditor(key, item) {
   };
   const layer = bindLayer({ element: overlay, confirmDiscard: true,
     isDirty: () => uploading || !!photos?.pending || !!(photos && el("image").value.trim()) || (dirty && (editing || !draftSafe)),
-    initialFocus: key === "note" ? "#q-content" : "#q-title",
+    // 手机上不自动聚焦：一打开就弹键盘会把半屏内容顶掉，先让人看清页面再决定点哪里。
+    initialFocus: prefersTouchKeyboard() ? false : (key === "note" ? "#q-content" : "#q-title"),
     onClose: () => { draft(); photos?.dispose(); if (activeQuickEditor?.element === overlay && !uploading) activeQuickEditor = null; },
   });
   activeQuickEditor = { element: overlay, busy: () => uploading, isOpen: () => layer.isOpen(), close: () => layer.requestClose() };
@@ -252,9 +272,7 @@ function openQuickEditor(key, item) {
     el("image").disabled = true;
     el("upload-status").textContent = "照片上传中…";
     try {
-      if (typeof window.uploadCardImage !== "function") throw new Error("上传服务尚未就绪，请稍后重试");
-      const result = await window.uploadCardImage(picked, { moduleKey: key, recordId: d.id });
-      if (!result?.url) throw new Error("上传未返回图片地址，请重试");
+      const result = await uploadPhoto(picked);
       // Even after closing or switching accounts, write only the original owner's draft.
       el("image").value = result.url; pendingFile = null;
       el("upload-status").textContent = "照片已上传";
@@ -278,19 +296,50 @@ function openQuickEditor(key, item) {
     el("upload-status").textContent = "点击保存上传；关闭或刷新后需重新选择未上传的文件";
     preview(); draft();
   };
+  // 一张照片：先在本机压到能传的尺寸，再单独传一份缩略图。
+  // 手机原图常见 4–8MB，既容易撞上单张上限，又让列表白拉一遍原图。缩略图失败不影响原图。
+  // 网络类错误自动再试一次；格式或大小不对，重试也是同一个结果。
+  const callUpload = async (file, options) => {
+    try { return await window.uploadCardImage(file, options); }
+    catch (error) {
+      const retriable = /网络|超时|timeout|network|Failed to fetch|Load failed|load failed/i.test(String(error?.message || ""));
+      if (!retriable) throw error;
+      await new Promise(resolve => setTimeout(resolve, 600));
+      return window.uploadCardImage(file, options);
+    }
+  };
+  const uploadPhoto = async (source, entry = null) => {
+    if (typeof window.uploadCardImage !== "function") throw new Error("上传服务尚未就绪，请稍后重试");
+    // 队列已经把选图时压好的结果挂在条目上，直接复用，重试不再压一遍。
+    const prepared = entry?.prepared || (source?.full ? source : await prepareNoteUpload(source));
+    const result = await callUpload(prepared.full, { moduleKey: key, recordId: d.id });
+    const url = result?.url;
+    if (!url) throw new Error("上传未返回图片地址，请重试");
+    let thumbUrl = "";
+    if (prepared.thumb) {
+      try {
+        const thumb = await callUpload(prepared.thumb, { moduleKey: key, recordId: d.id, thumb: true });
+        thumbUrl = thumb?.url || "";
+      } catch (_) { thumbUrl = ""; }
+    }
+    return { url, thumbUrl };
+  };
   const uploadPhotos = async () => {
     uploading = true; dirty = true; el("save").disabled = true;
     el("file").disabled = true;
     el("image").disabled = true; el("add-url").disabled = true;
     el("upload-status").textContent = "正在逐张上传…"; preview();
+    const progress = () => {
+      const total = photos.entries.filter(entry => entry.file || entry.url).length;
+      const done = photos.entries.filter(entry => entry.url).length;
+      if (total > 1) el("upload-status").textContent = `正在上传：${done} / ${total} 张`;
+      preview(); draft();
+    };
     try {
-      await photos.upload(file => {
-        if (typeof window.uploadCardImage !== "function") throw new Error("上传服务尚未就绪");
-        return window.uploadCardImage(file, { moduleKey: key, recordId: d.id });
-      }, identityOK, () => { preview(); draft(); });
+      await photos.upload(uploadPhoto, identityOK, progress);
       const failed = photos.entries.find(entry => entry.error);
       el("upload-status").textContent = photos.pending
-        ? `${failed?.error || "上传未完成"}。已成功的照片已保留，再次保存可重试未完成的照片；关闭后需重新选择未上传文件。`
+        ? `${failed?.error || "上传未完成"}。已成功的照片已保留，可点「重试上传失败的照片」再试；关闭后需重新选择未上传文件。`
         : "照片已上传";
     } finally {
       uploading = false; el("file").disabled = false; el("image").disabled = false;
@@ -300,6 +349,13 @@ function openQuickEditor(key, item) {
   };
   if (photos) {
     el("upload").onclick = () => { if (!uploading) el("file").click(); };
+    // 只重传还没成功的那几张；已经传好的不重复占流量。
+    el("retry").onclick = async () => {
+      if (uploading || !layer.isOpen()) return;
+      if (!identityOK()) { el("error").textContent = "账号已变化，请切回原账号后重试"; return; }
+      el("error").textContent = "";
+      await uploadPhotos();
+    };
     el("file").onchange = () => addPhotos(Array.from(el("file").files || []));
     el("add-url").onclick = () => {
       if (!identityOK() || uploading) return;
@@ -308,7 +364,11 @@ function openQuickEditor(key, item) {
     };
     el("images").onclick = event => {
       const view = event.target.closest("[data-photo-view]");
-      if (view) { const entry = photos.entries[Number(view.dataset.photoView)]; RecordMedia.openImageViewer(entry?.url || entry?.preview); }
+      if (view) {
+        // 编辑器里也按整组打开：已上传的看原图，尚未上传的看本机预览，左右可滑。
+        const list = photos.entries.map(entry => entry.url || entry.preview).filter(Boolean);
+        RecordMedia.openImageViewer(list, { index: Number(view.dataset.photoView) || 0 });
+      }
       const remove = event.target.closest("[data-photo-remove]");
       if (remove && !uploading && identityOK()) { photos.remove(Number(remove.dataset.photoRemove)); dirty = true; preview(); draft(); }
     };
@@ -350,7 +410,16 @@ function openQuickEditor(key, item) {
       if (photos?.pending) await uploadPhotos();
       if (!identityOK()) throw new Error("账号已变化，草稿仍属于原账号；请切回原账号后重新打开");
       if (!layer.isOpen()) return;
-      if (pendingFile || photos?.pending) throw new Error("照片尚未上传成功，请再次保存重试或移除照片后保存");
+      // 失败的图不自动丢掉：拦住保存，把原因和重试入口摆在面前，删不删由人定。
+      if (photos?.pending) {
+        const failed = photos.entries.filter(entry => !entry.url);
+        const reason = failed[0]?.error || "上传未完成";
+        el("error").textContent = `有 ${failed.length} 张照片没上传成功：${reason}。先点「重试上传失败的照片」，或手动移除这几张再保存。`;
+        el("save").disabled = false;
+        preview();
+        return;
+      }
+      if (pendingFile) throw new Error("照片尚未上传成功，请再次保存重试或移除照片后保存");
       const record = quickRecord(key, d, values());
       records = getData()[key] = getData()[key] || [];
       previous = records.slice();
@@ -440,7 +509,7 @@ export function openEditor(key, item) {
     element: overlay,
     confirmDiscard: true,
     isDirty: () => dirty,
-    initialFocus: "#f-title",
+    initialFocus: prefersTouchKeyboard() ? false : "#f-title",
     onClose: () => { dirty = false; },
   });
   const close = () => layer.requestClose();

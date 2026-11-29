@@ -146,15 +146,15 @@ test("草稿开始时间只用于估时长，不写进记录", () => {
   assert.equal("started_at" in saved, false);
 });
 
-test("新增动作留空只建一组，上次数据只做提示", () => {
+test("新增动作重量按上次最后一组预填，次数留空不算已记录", () => {
   const history = [workout.createSession("chest", new Date(2026, 7, 20))];
   workout.addExercise(history[0], "dumbbell_bench_press");
   history[0].status = "completed";
   history[0].exercises[0].sets = [{ weight_kg: 24, reps: 8, rpe: 9 }];
   const session = workout.createSession("chest", new Date(2026, 7, 21));
   workout.addExercise(session, "dumbbell_bench_press", history);
-  // 新动作留空，不把上次的数字直接当成已记录；上次数值由组行的灰色提示给出
-  assert.deepEqual(session.exercises[0].sets, [{ weight_kg: '', reps: '', rpe: "", note: "" }]);
+  // 重量接着上次练的负荷，次数仍留空：次数才是“这组练了”的判定，预填次数会让没练的组算已录。
+  assert.deepEqual(session.exercises[0].sets, [{ weight_kg: 24, reps: '', rpe: "", note: "" }]);
   assert.equal(workout.previousPerformance(history, "dumbbell_bench_press").set.weight_kg, 24);
   assert.equal(session.exercises[0].planned_sets, 1);
   assert.equal(workout.previousPerformance(history, "dumbbell_bench_press").date, "2026-08-20");
@@ -174,6 +174,20 @@ test("加一组会继承上一组数据并同步计划组数", () => {
   const set = workout.addSet(session, 0);
   assert.deepEqual(set, { weight_kg: 20, reps: 10, rpe: "", note: "" });
   assert.equal(session.exercises[0].planned_sets, 2);
+});
+
+test("加一组可以显式接手上一组的重量，不被空的最后一组带成空值", () => {
+  const session = workout.createSession("chest", new Date(2026, 7, 31));
+  workout.addExercise(session, "dumbbell_bench_press");
+  // 四组里只有前两组练过，最后一组还空着：旧逻辑抄最后一组会得到空重量。
+  session.exercises[0].sets = [
+    { weight_kg: 20, reps: 10 }, { weight_kg: 20, reps: 8 },
+    { weight_kg: '', reps: '' }, { weight_kg: '', reps: '' },
+  ];
+  const set = workout.addSet(session, 0, { weight_kg: 20 });
+  assert.equal(set.weight_kg, 20);
+  assert.equal(set.reps, "");
+  assert.equal(session.exercises[0].sets.length, 5);
 });
 
 test("删组会同步下调计划组数", () => {

@@ -797,12 +797,16 @@ async function uploadCardImage(file, options = {}) {
   if (!sb || !currentUser) throw new Error("云端未连接，暂时不能上传图片");
   if (currentUser.is_anonymous) throw new Error("请登录正式账号后上传图片");
   if (!file || !/^image\//.test(file.type || "")) throw new Error("请选择图片文件");
-  if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type || "")) throw new Error("仅支持 JPG、PNG、WebP 或 GIF 图片");
-  if (file.size > 6 * 1024 * 1024) throw new Error("图片不能超过 6MB");
+  if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type || "")) {
+    if (/^image\/(heic|heif)$/i.test(file.type || "")) throw new Error("iPhone 的 HEIC 照片先导出成 JPG 再传（或在 Safari 里选照片）");
+    throw new Error("仅支持 JPG、PNG、WebP 或 GIF 图片");
+  }
+  if (file.size > 6 * 1024 * 1024) throw new Error("图片不能超过 6MB，先在相册里压一下再传");
   const moduleKey = sanitizeStoragePart(options.moduleKey, "record");
   const recordId = sanitizeStoragePart(options.recordId || operationId(), "record");
   const ext = sanitizeStoragePart((file.name || "image").split(".").pop() || "jpg", "jpg").toLowerCase();
-  const path = `${currentUser.id}/${moduleKey}/${recordId}/${Date.now()}.${ext}`;
+  // 缩略图加后缀，避开与原图同一毫秒落成同一路径（upsert 关闭时那会直接失败）。
+  const path = `${currentUser.id}/${moduleKey}/${recordId}/${Date.now()}${options.thumb ? "-thumb" : ""}.${ext}`;
   const { error } = await sb.storage.from(SUPABASE_CONFIG.mediaBucket).upload(path, file, {
     contentType: file.type || "image/jpeg",
     upsert: false,

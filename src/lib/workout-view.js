@@ -110,11 +110,11 @@ export function setRowActive(exercise, set, exerciseIndex, setIndex, previousSet
   // 自重类动作重量可负：负数=助力（弹力带/助力器械），0=纯自重，正数=负重腰带
   const assistable = !cardio && Workout.allowsAssist(exercise);
   const fields = cardio
-    ? metricFields(exercise, set).map(({ field, label, unit, step, integer, min }) => `<label><span>${label}（${unit}）</span><input type="number" ${min === '' ? '' : `min="${min}"`} step="${integer ? 1 : 'any'}" value="${escapeHtml(inputMetricValue(field, set[field], exercise))}" placeholder="可选" inputmode="decimal" data-set-field="${field}" data-exercise="${exerciseIndex}" data-set="${setIndex}" aria-label="${label}"></label>`).join("")
+    ? metricFields(exercise, set).map(({ field, label, unit, min }) => `<label><span>${label}（${unit}）</span><input type="number" ${min === '' ? '' : `min="${min}"`} step="any" value="${escapeHtml(inputMetricValue(field, set[field], exercise))}" placeholder="可选" inputmode="decimal" data-set-field="${field}" data-exercise="${exerciseIndex}" data-set="${setIndex}" aria-label="${label}"></label>`).join("")
     : [
       stepperField("重量 kg", "weight_kg", set, {
         exerciseIndex, setIndex, down: "-2.5", up: "2.5",
-        min: assistable ? "-200" : "0", step: "2.5",
+        min: assistable ? "-200" : "0", step: "any",
         placeholder: assistable ? "0=自重" : "0",
         title: assistable ? "0 = 纯自重，负数 = 助力（如 -20）" : "本组重量",
       }),
@@ -315,7 +315,7 @@ function finishDialogHtml(session) {
   const saved = Number(session.duration_min || 0);
   const suggested = saved > 0 ? saved : Workout.elapsedMinutes(session);
   return `<div class="dialog-head"><div><span class="dialog-kicker">结束训练</span><h3>${escapeHtml(session.title)}</h3></div><button type="button" class="icon-action" data-dialog-close aria-label="关闭">×</button></div>
-      <div class="workout-fields"><div class="workout-field"><label for="workout-duration">训练时长（分钟）</label><input id="workout-duration" type="number" min="1" value="${suggested > 0 ? escapeHtml(suggested) : ""}" placeholder="手动填写"></div><div class="workout-field"><label for="workout-date">训练日期</label><input id="workout-date" type="date" value="${escapeHtml(session.date)}"></div></div>
+      <div class="workout-fields"><div class="workout-field"><label for="workout-duration">训练时长（分钟）</label><input id="workout-duration" type="number" min="0" step="1" value="${suggested > 0 ? escapeHtml(suggested) : ""}" placeholder="手动填写"></div><div class="workout-field"><label for="workout-date">训练日期</label><input id="workout-date" type="date" value="${escapeHtml(session.date)}"></div></div>
       <div class="workout-field mood"><span class="workout-field-label">今天的状态</span>${moodChipsHtml(session.mood || "")}</div>
       <div class="workout-field note"><label for="workout-note">备注</label><textarea id="workout-note" rows="3" placeholder="今天的感觉，比如「深蹲突破了」「没睡好，随便练练」">${escapeHtml(session.note || "")}</textarea></div>
       <div class="dialog-actions"><button type="button" class="workout-btn" data-dialog-close>再练会儿</button><button type="button" class="workout-btn primary" id="workout-finish-save">保存这次训练</button></div>`;
@@ -390,7 +390,7 @@ function editorHtml(session, selectedDay, history = [], uiState = {}) {
         <div class="workout-completion-body">
           <div class="workout-fields">
             <div class="workout-field"><label for="workout-date">训练日期</label><input id="workout-date" type="date" value="${escapeHtml(session.date)}"></div>
-            <div class="workout-field"><label for="workout-duration">训练时长（分钟）</label><input id="workout-duration" type="number" min="1" value="${suggestedDuration > 0 ? escapeHtml(suggestedDuration) : ""}" placeholder="手动填写"></div>
+            <div class="workout-field"><label for="workout-duration">训练时长（分钟）</label><input id="workout-duration" type="number" min="0" step="1" value="${suggestedDuration > 0 ? escapeHtml(suggestedDuration) : ""}" placeholder="手动填写"></div>
           </div>
           <div class="workout-field mood"><span class="workout-field-label">今天的状态</span>${moodChipsHtml(session.mood || "")}</div>
           <div class="workout-field note"><label for="workout-note">备注</label><textarea id="workout-note" rows="3" placeholder="今天的感觉，比如「深蹲突破了」「没睡好，随便练练」">${escapeHtml(session.note)}</textarea></div>

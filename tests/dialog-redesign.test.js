@@ -54,7 +54,7 @@ test("记录编辑：三区保留，字段分组，图片预设默认可见，�
   const editor = read("src/lib/editor.js");
   assert.match(editor, /bindLayer/);
   assert.match(editor, /confirmDiscard: true/);
-  assert.match(editor, /initialFocus: "#f-title"/);
+  assert.match(editor, /initialFocus: prefersTouchKeyboard\(\) \? false : "#f-title"/);
   assert.match(editor, /form-essential/);
   assert.match(editor, /form-advanced/);
   assert.match(editor, /id="f-media-advanced">/, "默认图不再藏在第二层点击后面");

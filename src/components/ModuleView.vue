@@ -82,9 +82,16 @@ function wireModule() {
   });
   scope.querySelectorAll("[data-edit]").forEach(el => el.onclick = () => openEditor(props.moduleKey, (getData()[props.moduleKey]).find(i => i.id == el.dataset.edit)));
   // 点击卡片图片弹出完整原图，不触发展开编辑
+  // 点击卡片图片弹出完整原图，不触发展开编辑；随记多图时打开整组，可左右滑动。
   scope.querySelectorAll(".rec .thumb").forEach(img => img.onclick = e => {
     e.stopPropagation();
-    RecordMedia.openImageViewer(img.getAttribute("src") || img.src);
+    const holder = img.closest(".note-images");
+    const record = holder ? (getData()[props.moduleKey] || []).find(item => item.id == holder.dataset.recordId) : null;
+    if (record) {
+      RecordMedia.openImageViewer(RecordMedia.noteImages(record), { index: Number(img.dataset.photoIndex) || 0 });
+      return;
+    }
+    RecordMedia.openImageViewer(img.dataset.full || img.getAttribute("src") || img.src);
   });
   scope.querySelectorAll(".js-del").forEach(el => el.onclick = e => { e.stopPropagation(); confirmDelete(props.moduleKey, el.dataset.id); });
   scope.querySelectorAll(".js-pin").forEach(el => el.onclick = e => {

@@ -2,16 +2,39 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { noteImages, createNoteImageQueue } from '../src/lib/note-images.js';
+import { noteImages, noteThumbs, noteImageList, createNoteImageQueue, prepareNoteUpload } from '../src/lib/note-images.js';
 
 // Reuse the quick editor's light DOM harness for note-specific integration checks.
 const editorSource = fs.readFileSync(new URL('../src/lib/editor.js', import.meta.url), 'utf8');
 const helpers = fs.readFileSync(new URL('./quick-editor.test.js', import.meta.url), 'utf8');
 const harnessSource = helpers.slice(helpers.indexOf('function harness()'), helpers.indexOf("test('note accepts"));
-const harness = new Function('source', 'vm', 'noteImages', 'createNoteImageQueue', `${harnessSource}; return harness;`)(editorSource, vm, noteImages, createNoteImageQueue);
+const harness = new Function('source', 'vm', 'noteImages', 'createNoteImageQueue', 'prepareNoteUpload', 'noteThumbs', `${harnessSource}; return harness;`)(editorSource, vm, noteImages, createNoteImageQueue, prepareNoteUpload, noteThumbs);
 const image = name => new File(['image'], name, { type: 'image/png' });
+// 上传前会先在本机压一遍（async），所以每次上传多一个微任务阶段。
+const tick = async () => { for (let index = 0; index < 4; index += 1) await new Promise(resolve => setImmediate(resolve)); };
 const field = (overlay, name) => overlay.querySelector(`#q-${name}`);
 const type = (overlay, name, value) => { field(overlay, name).value = value; overlay.emit('input'); };
+
+test('noteThumbs 与 images 一一对应，缺失回退原图，旧记录不需要迁移', () => {
+  assert.deepEqual(noteThumbs({ images: ['a', 'b'], image_thumbs: ['ta'] }), ['ta', 'b']);
+  assert.deepEqual(noteImageList({ images: ['a', 'b'], image_thumbs: ['ta', 'tb'] }), [{ url: 'a', thumb: 'ta' }, { url: 'b', thumb: 'tb' }]);
+  assert.deepEqual(noteThumbs({ image: 'legacy' }), ['legacy']);
+  assert.deepEqual(noteImageList({}), []);
+});
+
+test('uploaded photos keep their thumbnail aligned with the image list', async () => {
+  const q = createNoteImageQueue({});
+  q.add([image('a'), image('b')]);
+  await q.upload(async file => ({ url: `https://a.test/${file.name}`, thumbUrl: `https://a.test/${file.name}-thumb` }), () => true);
+  assert.deepEqual(q.urls(), ['https://a.test/a', 'https://a.test/b']);
+  assert.deepEqual(q.thumbs(), ['https://a.test/a-thumb', 'https://a.test/b-thumb']);
+});
+
+test('prepareNoteUpload falls back to the original file when the browser cannot decode it', async () => {
+  const prepared = await prepareNoteUpload(image('a'));
+  assert.equal(prepared.full.name, 'a');
+  assert.equal(prepared.thumb, null);
+});
 
 test('drop filters files without uploading, leaves text drag alone, and releases previews on remove/close', async () => {
   const h = harness(), overlay = h.api.openEditor('note'); let calls = 0, prevented = 0;
@@ -53,6 +76,7 @@ test('upload blocks additions/removals and persist uses latest text; successful 
   h.api.window.uploadCardImage = () => new Promise(resolve => { done = resolve; });
   field(overlay, 'file').files = [image('a')]; field(overlay, 'file').onchange();
   const saving = field(overlay, 'save').click();
+  await tick();
   overlay.emit('drop', { dataTransfer: { types: ['Files'], files: [image('b')] }, preventDefault() {} });
   field(overlay, 'images').onclick({ target: { closest: selector => selector === '[data-photo-remove]' ? { dataset: { photoRemove: '0' } } : null } });
   assert.equal(h.created.length, 1); assert.equal(h.revoked.length, 0);
@@ -115,7 +139,7 @@ test('note editor persists arrays and legacy cover, preserves todo single-image 
   assert.equal(todo.image, 'one'); assert.equal(todo.images, undefined);
 });
 
-test('partial batch saves only successful URLs to owner draft and blocks save/unguarded close', async () => {
+test('partial batch blocks save, keeps successful URLs in the draft and offers a retry', async () => {
   const h = harness(), overlay = h.api.openEditor('note'); let calls = 0;
   type(overlay, 'content', 'keep');
   h.api.window.uploadCardImage = async () => { if (++calls === 2) throw Error('offline'); return { url: `https://a.test/${calls}` }; };
@@ -123,12 +147,14 @@ test('partial batch saves only successful URLs to owner draft and blocks save/un
   await field(overlay, 'file').onchange();
   assert.equal(calls, 0);
   await field(overlay, 'save').click();
-  assert.equal(calls, 2); assert.equal(h.layers[0].config.isDirty(), true);
-  const draft = h.api.readQuickDraft('note', 'account-a');
-  assert.deepEqual(Array.from(draft.images), ['https://a.test/1']); assert.equal(draft.image, draft.images[0]);
+  // 第 2 张失败即停：第 1 张已成功，但不自动丢图，保存得等重试或手动移除。
+  assert.equal(calls, 2);
   assert.equal(h.data.note.length, 0);
-  await field(overlay, 'save').click(); assert.equal(calls, 4);
-  assert.equal(h.data.note[0].images.length, 3);
+  assert.equal(h.layers[0].isOpen(), true);
+  const draft = h.api.readQuickDraft('note', 'account-a');
+  assert.deepEqual(Array.from(draft.images), ['https://a.test/1']);
+  assert.equal(draft.image, draft.images[0]);
+  assert.equal(field(overlay, 'retry').hidden, false);
 });
 
 test('batch capacity rejects excess files and removal frees a slot', () => {
@@ -153,7 +179,7 @@ test('array drafts restore by owner and upload completion never flows to a new o
   h.api.window.uploadCardImage = () => new Promise(done => { resolve = done; });
   field(overlay, 'file').files = [image('a'), image('b')];
   field(overlay, 'file').onchange();
-  const upload = field(overlay, 'save').click(); h.setUser({ id: 'account-b' }); resolve({ url: 'new' }); await upload;
+  const upload = field(overlay, 'save').click(); h.setUser({ id: 'account-b' }); await tick(); resolve({ url: 'new' }); await upload;
   assert.deepEqual(Array.from(h.api.readQuickDraft('note', 'account-a').images), ['existing', 'new']);
   assert.equal(h.api.readQuickDraft('note', 'account-b'), null);
   await field(overlay, 'save').click(); assert.equal(h.data.note.length, 0);

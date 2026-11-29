@@ -24,16 +24,16 @@ export function recHTML(m, x) {
   const layoutCls = `rec-layout-${layout}`;
   // 没有上传图时也按模块/样式补一张默认配图。
   const imageSrc = x.image || RecordMedia.resolveRecordImage(x, m.key, layout);
-  const thumb = imageSrc ? `<img class="thumb" src="${attr(imageSrc)}" alt="查看图片">` : "";
+  const thumb = imageSrc ? `<img class="thumb" src="${attr(imageSrc)}" alt="查看图片" loading="lazy" decoding="async">` : "";
 
   // Notes use a compact photo grid regardless of a legacy layout; other modules stay unchanged.
   if (m.key === "note") {
-    const images = RecordMedia.noteImages(x);
+    const photos = RecordMedia.noteImageList(x);
     return `<div class="rec rec-note" data-record-id="${x.id}">${acts}<div class="top"><div class="body" data-edit="${x.id}">
       ${x.title ? `<span class="rname">${esc(x.title)}</span>` : ""}
       ${x.content ? `<div class="rnote">${esc(x.content)}</div>` : ""}
       <span class="rdate">${esc(x.date || "")}</span>${customBlock}</div></div>
-      ${images.length ? `<div class="note-images">${images.map((url, index) => `<img class="thumb note-image-thumb" src="${attr(url)}" alt="查看第 ${index + 1} 张原图" loading="lazy">`).join("")}</div>` : ""}</div>`;
+      ${photos.length ? `<div class="note-images" data-record-id="${x.id}">${photos.map((photo, index) => `<img class="thumb note-image-thumb" src="${attr(photo.thumb)}" data-full="${attr(photo.url)}" data-photo-index="${index}" alt="查看第 ${index + 1} 张原图" loading="lazy" decoding="async">`).join("")}</div>` : ""}</div>`;
   }
 
   // feature layout: 大图在上 + 标题 + 正文在下 (适合有图记录)

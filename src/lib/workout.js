@@ -3,7 +3,7 @@
 // ESM 模块：import Workout from "./workout.js"。
 
 import catalog from "./workout-catalog.js";
-import { isCardioExercise, hasCardioFields, cardioHasRecord, metricFields, inheritSet, formatCardio, cardioMetric, cardioTrendField } from './workout-metrics.js';
+import { isCardioExercise, hasCardioFields, cardioHasRecord, metricFields, inheritSet, formatCardio, cardioMetric, cardioTrendField, isUnfilled } from './workout-metrics.js';
 
   // "有记录"的判定：力量组以次数为准，有氧组以时长/距离为准。
 // 只填了重量、次数是 0 的组（例如 20kg × 0）不算记录，避免自动继承出来的半成品进历史；
@@ -133,11 +133,13 @@ function addExercise(session, exerciseId, history = [], template = null) {
   const source = catalog.exercises.find(item => item.id === exerciseId);
   if (!source || session.exercises.some(item => item.exercise_id === exerciseId)) return session;
   // 从当前练着的动作抄组数与重量：换动作时器械没换，重量通常接着用，组数也按同一套安排。
-  // 器械不同就不抄重量（30kg 的哑铃抄到绳索上只会是个错的默认值），组数照抄。
-  const seed = template
-    ? { sets: template.sets, weight_kg: template.equipment === source.equipment ? template.weight_kg : '' }
-    : null;
-  const sets = seedSets(source, seed || {});
+  // 器械不同就不抄重量（30kg 的哑铃抄到绳索上只会是个错的默认值）。
+  // 手上这一组没重量时，回到上次练这个动作的数字；连上次也没有才留空。
+  const last = previousPerformance(history, source.id);
+  const carried = template?.equipment === source.equipment && !isUnfilled(template?.weight_kg) ? template.weight_kg : null;
+  const seededWeight = carried !== null ? carried : (isUnfilled(last?.set?.weight_kg) ? '' : last.set.weight_kg);
+  const count = Math.max(1, Number(template?.sets) || last?.sets?.length || 1);
+  const sets = seedSets(source, seededWeight === '' ? { sets: count } : { sets: count, weight_kg: seededWeight });
   session.exercises.push({
     id: id("exercise"), exercise_id: source.id, name: source.name, body_part: source.bodyPart,
     equipment: source.equipment, angle: source.angle || "", icon: source.icon || "运",
@@ -214,11 +216,13 @@ function customExercises(records) {
 }
 
 // 加一组：默认继承上一组数据，组与组衔接时不用重复输入。
-function addSet(session, exerciseIndex, { inherit = true } = {}) {
+// weight_kg 由界面给出时优先用它的：那是手上正在记的那一组，比“最后一组”更接近今天的负荷。
+function addSet(session, exerciseIndex, { inherit = true, weight_kg = null } = {}) {
   const exercise = session?.exercises?.[exerciseIndex];
   if (!exercise) return null;
   const previous = inherit ? exercise.sets[exercise.sets.length - 1] || null : null;
   const set = createSet(exercise, previous);
+  if (weight_kg !== null && weight_kg !== undefined && weight_kg !== '' && "weight_kg" in set) set.weight_kg = num(weight_kg, set.weight_kg);
   exercise.sets.push(set);
   exercise.planned_sets = Number(exercise.planned_sets || 0) + 1;
   session.updated_at = new Date().toISOString();

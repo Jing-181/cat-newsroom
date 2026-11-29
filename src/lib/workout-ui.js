@@ -182,6 +182,56 @@ function mount(container, options) {
     return { sets: exercise.sets.length, weight_kg: weight, equipment: exercise.equipment };
   }
 
+  // 原生表单气泡只会说「请输入有效值」，说不清是哪一组哪一项。
+  // 保存前逐个人工核对，报错时直接点名动作、组序和字段。
+  function exerciseOfInput(input) {
+    if (input.dataset.focusField) {
+      const scope = input.closest("[data-focus-scope]");
+      return session?.exercises?.find(item => item.id === scope?.dataset.focusEx);
+    }
+    return session?.exercises?.[Number(input.dataset.exercise)];
+  }
+
+  function firstInvalidInput() {
+    for (const input of container.querySelectorAll("[data-set-field], [data-focus-field]")) {
+      if (!input.isConnected || input.disabled || input.closest("[hidden]")) continue;
+      const field = input.dataset.setField || input.dataset.focusField;
+      if (!field || field === "note") continue;
+      const exercise = exerciseOfInput(input);
+      if (!exercise) continue;
+      const parsed = parseSetInput(field, input.value, exercise);
+      if (!parsed.valid) return { input, field, exercise };
+    }
+    return null;
+  }
+
+  function flagInvalid({ input, field, exercise }) {
+    const spec = metricSpec(field, exercise);
+    const message = `「${exercise.name}」的${spec.label || field}填得不对：只需要数字${spec.unit ? `（${spec.unit}）` : ""}${field === "weight_kg" ? "，负数只在自重动作里表示助力" : ""}。`;
+    input.classList?.add("is-invalid");
+    input.focus?.({ preventScroll: true });
+    input.scrollIntoView?.({ block: "center", behavior: "smooth" });
+    if (container.querySelector("[data-focus-root]")) flashFocus(message);
+    else AppDialog.alert(message, { title: "有几项数字填得不对" });
+  }
+
+  // 新一组的重量从哪来：先看手上正在记的那一组（今天的负荷），
+  // 再看本动作前面最近填过的组，最后才回到上次训练的同组序。
+  // 以前默认抄最后一组，加满四组时那一组往往还空着，新组就空着手出来了。
+  function seedWeight(exercise, setIndex, currentSet = null) {
+    if (!exercise || !("weight_kg" in (exercise.sets?.[0] || {}))) return "";
+    if (currentSet && !isUnfilled(currentSet.weight_kg)) return currentSet.weight_kg;
+    for (let index = Math.min(Number(setIndex) || 0, exercise.sets.length - 1); index >= 0; index -= 1) {
+      const value = exercise.sets[index]?.weight_kg;
+      if (!isUnfilled(value)) return value;
+    }
+    const previous = Workout.previousPerformance(records, exercise.exercise_id)?.sets || [];
+    if (!previous.length) return "";
+    const sameOrder = previous[Math.min(Math.max(Number(setIndex) || 0, 0), previous.length - 1)];
+    const value = isUnfilled(sameOrder?.weight_kg) ? previous[previous.length - 1]?.weight_kg : sameOrder.weight_kg;
+    return isUnfilled(value) ? "" : value;
+  }
+
   // 同动作里下一组默认用上一组的重量。
   // 完成一组、切回来、刷新恢复都走这里：手上不用每次把重量重输一遍，只填次数。
   function seedFocusWeight() {
@@ -264,6 +314,7 @@ function mount(container, options) {
       const suggest = typed === '' && !Object.hasOwn(set._pending || {}, field) && previousSet && !isUnfilled(previousSet[field]) ? previousSet[field] : '';
       const shown = typed === "" ? suggest : typed;
       input.value = inputMetricValue(field, shown, exercise);
+      input.classList.remove("is-invalid");
       input.classList.toggle("is-empty", shown === "");
       input.classList.toggle("is-suggest", typed === "" && suggest !== "");
     });
@@ -855,8 +906,9 @@ function mount(container, options) {
       if (!scope) return;
       const parsed = parseSetInput(field, value, scope.exercise);
       const input = container.querySelector(`[data-focus-field="${field}"]`);
-      input?.setCustomValidity(parsed.valid ? '' : '请输入有限数；除坡度和助力重量外不得为负，计数须为整数');
-      if (!parsed.valid) { input?.reportValidity(); return; }
+      // 输入中只标记，不弹原生气泡：手机上那种提示会顶掉半个屏，还看不清是哪个值。
+      input?.classList.toggle("is-invalid", !parsed.valid);
+      if (!parsed.valid) return;
       if (confirmsWorkoutSet(session, scope.exercise) && !Workout.setHasRecord(scope.set)) {
         (scope.set._pending ||= {})[field] = parsed.value;
         refreshMetricSummary(scope.exercise, { ...scope.set, ...scope.set._pending });
@@ -921,8 +973,8 @@ function mount(container, options) {
       updateSession({ rerender: false });
     });
     container.querySelector("[data-focus-done]")?.addEventListener("click", () => {
-      const invalid = container.querySelector('input:invalid');
-      if (invalid) { invalid.reportValidity(); return; }
+      const problem = firstInvalidInput();
+      if (problem) { flagInvalid(problem); return; }
       const scope = focusScope();
       if (!scope) return;
       const { set, exercise, exerciseIndex, setIndex } = scope;
@@ -931,7 +983,7 @@ function mount(container, options) {
         for (const input of container.querySelectorAll('[data-focus-field]')) {
           const field = input.dataset.focusField;
           const parsed = parseSetInput(field, input.value, exercise);
-          if (!parsed.valid) return;
+          if (!parsed.valid) { flagInvalid({ input, field, exercise }); return; }
           confirmed[field] = parsed.value;
         }
         if (!Workout.setHasRecord(confirmed)) { flashFocus(`这一${recordUnit(exercise)}还没填有效记录数字`); return; }
@@ -988,7 +1040,11 @@ function mount(container, options) {
       const scope = focusScope();
       if (!scope) return;
       const hadRecord = Workout.setHasRecord(scope.set);
-      const added = Workout.addSet(session, scope.exerciseIndex, { inherit: !confirmsWorkoutSet(session, scope.exercise) });
+      const added = Workout.addSet(session, scope.exerciseIndex, {
+        inherit: !confirmsWorkoutSet(session, scope.exercise),
+        // 新组先接手上这一组的重量；手上这组也空着才去看上次同组序。
+        weight_kg: seedWeight(scope.exercise, scope.setIndex, scope.set),
+      });
       // addSet 会继承上一组的数值，但那组还没练：把「有没有记录」的判定字段清掉，
       // 否则新加的一组一出生就算已录，主按钮会直接跳成「结束训练」。
       if (added) clearRecordFields(added);
@@ -1027,7 +1083,9 @@ function mount(container, options) {
       const exerciseIndex = Number(button.dataset.setAdd);
       const exercise = session.exercises[exerciseIndex];
       if (!exercise) return;
-      const added = Workout.addSet(session, exerciseIndex);
+      const added = Workout.addSet(session, exerciseIndex, {
+        weight_kg: seedWeight(exercise, openSets[exercise.id] ?? exercise.sets.length - 1, exercise.sets[openSets[exercise.id] ?? exercise.sets.length - 1]),
+      });
       // 新组只是预填，次数留空：复制次数会让它一出生就算已录，进度虚高、"完成这组"也能跳过去。
       // 逐组屏的加组也是同一套语义，两个入口不能两套判定。
       if (added) clearRecordFields(added);
@@ -1074,8 +1132,9 @@ function mount(container, options) {
       if (!set) return;
       const field = input.dataset.setField;
       const parsed = parseSetInput(field, input.value, exercise);
-      input.setCustomValidity(parsed.valid ? '' : '请输入有限数；除坡度和助力重量外不得为负，计数须为整数');
-      if (!parsed.valid) { input.reportValidity(); return; }
+      // 输入中只标红，不弹原生气泡；保存时会点名哪一组哪一项不对。
+      input.classList.toggle("is-invalid", !parsed.valid);
+      if (!parsed.valid) return;
       set[field] = parsed.value;
       refreshMetricSummary(exercise, set);
       updateSession({ rerender:false });
@@ -1154,8 +1213,11 @@ function mount(container, options) {
 
   async function saveSessionOnce(scope = container) {
     if (!session) return;
-    const invalid = container.querySelector('input:invalid');
-    if (invalid) { invalid.reportValidity(); return; }
+    const problem = firstInvalidInput();
+    if (problem) { flagInvalid(problem); return; }
+    // 时长允许留空（按 0 保存），但填了就不能是负数或乱码。
+    const durationText = String(scope.querySelector("#workout-duration")?.value || "").trim();
+    if (durationText && !(Number(durationText) >= 0)) return AppDialog.alert("训练时长只需要填分钟数，留空也可以。", { title: "数字填得不对" });
     if (!session.date) return AppDialog.alert("请选择训练日期。", { title:"还差一步" });
     // 空训练保留草稿，不写完成记录或计划进度。
     const stats = Workout.calculateStats(session);

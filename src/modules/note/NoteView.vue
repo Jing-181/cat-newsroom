@@ -27,7 +27,7 @@ onBeforeUnmount(() => unsubscribe?.());
       <article v-for="item in notes.slice(0, limit)" :key="item.id" class="note-entry">
         <header><time>{{ item.date }}</time><details class="note-menu"><summary aria-label="更多操作">···</summary><div><button @click="openEditor('note', item)">编辑</button><button class="danger" @click="confirmDelete('note', item.id)">删除</button></div></details></header>
         <div v-if="RecordMedia.noteImages(item).length" class="note-images">
-          <button v-for="(url, index) in RecordMedia.noteImages(item)" :key="index" class="note-image" :aria-label="`查看第 ${index + 1} 张原图`" @click="RecordMedia.openImageViewer(url)"><img :src="url" alt="随记照片" loading="lazy"></button>
+          <button v-for="(photo, index) in RecordMedia.noteImageList(item)" :key="index" class="note-image" :aria-label="`查看第 ${index + 1} 张原图`" @click="RecordMedia.openImageViewer(RecordMedia.noteImages(item), { index })"><img :src="photo.thumb" alt="随记照片" loading="lazy" decoding="async"></button>
         </div>
         <button class="note-text" aria-label="编辑随记" @click="openEditor('note', item)"><strong v-if="item.title && item.title !== '未命名'">{{ item.title }}</strong><span v-if="item.content">{{ item.content }}</span><small v-if="item.mood">{{ item.mood }}</small><span v-if="!item.title && !item.content">添加几句话…</span></button>
       </article>

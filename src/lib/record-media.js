@@ -2,7 +2,7 @@
 //
 // ESM 模块：import RecordMedia from "./record-media.js"。
 
-import { noteImages } from "./note-images.js";
+import { noteImages, noteThumbs, noteImageList } from "./note-images.js";
 
 function svgData(svg) {
   return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
@@ -240,23 +240,69 @@ function resolveRecordImage(record, moduleKey, layout = "default") {
   return PRESET_MAP[presetId]?.src || PRESET_MAP["paper-note"].src;
 }
 
-// 全图查看器：点击卡片图片后弹出完整原图，点击任意处关闭。
-function openImageViewer(src) {
+// 全图查看器：点卡片图片后弹出完整原图。传数组时可左右滑动切换，单张时行为不变。
+// 列表里用的是缩略图，这里一定是原图，所以点开这一步才花流量。
+function openImageViewer(source, options = {}) {
   const previous = document.getElementById("record-image-viewer");
   if (previous) previous.remove();
+  const list = (Array.isArray(source) ? source : [source]).filter(item => typeof item === "string" && item.trim());
+  if (!list.length) return null;
+  const start = Math.min(Math.max(0, Number(options.index) || 0), list.length - 1);
+  const total = list.length;
   const overlay = document.createElement("div");
   overlay.id = "record-image-viewer";
   overlay.className = "record-image-viewer";
-  overlay.innerHTML = `<img src="${String(src ?? "").replace(/"/g, "&quot;")}" alt="查看图片"><button type="button" class="viewer-close" aria-label="关闭">×</button>`;
-  overlay.addEventListener("click", () => overlay.remove());
-  overlay.querySelector(".viewer-close")?.addEventListener("click", event => { event.stopPropagation(); overlay.remove(); });
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-label", total > 1 ? `查看图片 ${start + 1} / ${total}` : "查看图片");
+  const slides = list.map((src, index) => `<img src="${String(src).replace(/"/g, "&quot;")}" alt="第 ${index + 1} 张" draggable="false">`).join("");
+  overlay.innerHTML = `<div class="viewer-track">${slides}</div>
+    <button type="button" class="viewer-close" aria-label="关闭">×</button>
+    ${total > 1 ? `<button type="button" class="viewer-nav prev" data-viewer-step="-1" aria-label="上一张">‹</button><button type="button" class="viewer-nav next" data-viewer-step="1" aria-label="下一张">›</button><span class="viewer-count" aria-live="polite">${start + 1} / ${total}</span>` : ""}`;
+  const track = overlay.querySelector(".viewer-track");
+  const counter = overlay.querySelector(".viewer-count");
+  const close = () => { document.removeEventListener("keydown", onKey, true); overlay.remove(); };
+  const go = index => {
+    const next = Math.min(total - 1, Math.max(0, index));
+    track.scrollTo({ left: next * track.clientWidth, behavior: "smooth" });
+    if (counter) counter.textContent = `${next + 1} / ${total}`;
+    overlay.setAttribute("aria-label", `查看图片 ${next + 1} / ${total}`);
+  };
+  const current = () => (track.clientWidth ? Math.round(track.scrollLeft / track.clientWidth) : start);
+  function onKey(event) {
+    if (event.key === "Escape") { event.preventDefault(); close(); }
+    else if (event.key === "ArrowRight") { event.preventDefault(); go(current() + 1); }
+    else if (event.key === "ArrowLeft") { event.preventDefault(); go(current() - 1); }
+  }
+  overlay.addEventListener("click", event => {
+    const step = event.target.closest?.("[data-viewer-step]");
+    if (step) { event.stopPropagation(); go(current() + Number(step.dataset.viewerStep)); return; }
+    if (event.target.closest?.(".viewer-close")) { close(); return; }
+    if (event.target.closest?.(".viewer-track")) close();
+  });
+  // 左右滑动：交给 scroll-snap，滚动结束后刷新页码，不在手势里自己算位移。
+  let settle = 0;
+  track.addEventListener("scroll", () => {
+    if (!counter) return;
+    clearTimeout(settle);
+    settle = setTimeout(() => {
+      const index = current();
+      counter.textContent = `${index + 1} / ${total}`;
+      overlay.setAttribute("aria-label", `查看图片 ${index + 1} / ${total}`);
+    }, 90);
+  }, { passive: true });
+  document.addEventListener("keydown", onKey, true);
   document.body.appendChild(overlay);
+  if (start) requestAnimationFrame(() => { track.scrollLeft = start * track.clientWidth; });
+  return overlay;
 }
 
 
 const RecordMedia = {
   presets: PRESETS,
   noteImages,
+  noteThumbs,
+  noteImageList,
   getChoices,
   getPreset,
   defaultPresetId,
@@ -264,4 +310,4 @@ const RecordMedia = {
   openImageViewer,
 };
 export default RecordMedia;
-export { getChoices, getPreset, defaultPresetId, resolveRecordImage, openImageViewer };
+export { getChoices, getPreset, defaultPresetId, resolveRecordImage, openImageViewer, noteImageList, noteThumbs };

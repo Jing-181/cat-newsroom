@@ -30,10 +30,18 @@ html, body { background: var(--page-bg); color: var(--text); font-family: var(--
 .m-tabs a:focus-visible,
 .main a.shared-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* 全图查看器（点击卡片图片后弹出完整原图） */
-.record-image-viewer { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; background: rgba(10, 8, 5, .86); padding: 24px; cursor: zoom-out; }
-.record-image-viewer img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }
-.record-image-viewer .viewer-close { position: absolute; top: 14px; right: 14px; width: 38px; height: 38px; border: 1px solid rgba(255, 255, 255, .35); border-radius: 50%; background: rgba(255, 255, 255, .12); color: #fff; font-size: 20px; line-height: 1; cursor: pointer; }
+/* 全图查看器（点击卡片图片后弹出完整原图；多图可左右滑动） */
+.record-image-viewer { position: fixed; inset: 0; z-index: 1000; background: rgba(10, 8, 5, .92); cursor: zoom-out; }
+/* 滑动交给原生滚动：一屏一张、强制吸附，手指跟手，不自己算位移。 */
+.record-image-viewer .viewer-track { display: flex; width: 100%; height: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.record-image-viewer .viewer-track::-webkit-scrollbar { display: none; }
+.record-image-viewer .viewer-track img { flex: 0 0 100%; width: 100%; height: 100%; padding: 32px 16px; box-sizing: border-box; object-fit: contain; scroll-snap-align: center; scroll-snap-stop: always; user-select: none; -webkit-user-drag: none; }
+.record-image-viewer .viewer-close { position: absolute; top: 14px; right: 14px; width: 38px; height: 38px; border: 1px solid rgba(255, 255, 255, .35); border-radius: 50%; background: rgba(255, 255, 255, .12); color: #fff; font-size: 20px; line-height: 1; cursor: pointer; z-index: 2; }
+.record-image-viewer .viewer-nav { position: absolute; top: 50%; z-index: 2; display: grid; place-items: center; width: 40px; height: 40px; margin-top: -20px; border: 1px solid rgba(255, 255, 255, .28); border-radius: 50%; background: rgba(255, 255, 255, .1); color: #fff; font-size: 22px; line-height: 1; cursor: pointer; }
+.record-image-viewer .viewer-nav.prev { left: 12px; }
+.record-image-viewer .viewer-nav.next { right: 12px; }
+.record-image-viewer .viewer-count { position: absolute; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; z-index: 2; transform: translateX(-50%); padding: 4px 10px; border-radius: 999px; background: rgba(0, 0, 0, .42); color: rgba(255, 255, 255, .86); font: 12px/1.4 var(--font-sans); }
+@media (any-pointer: coarse) { .record-image-viewer .viewer-nav { display: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   .btn, .modal { transition: none !important; }

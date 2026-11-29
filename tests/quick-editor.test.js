@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { noteImages, createNoteImageQueue } from '../src/lib/note-images.js';
+import { noteImages, createNoteImageQueue, prepareNoteUpload, noteThumbs } from '../src/lib/note-images.js';
 
 const source = fs.readFileSync(new URL('../src/lib/editor.js', import.meta.url), 'utf8');
 function harness() {
   const storage = new Map(), data = { note: [], todo: [], hot: [] }, layers = [], notices = [];
-  let user = { id: 'account-a' }, failSave = false, failDraft = false, confirms = 0;
+  let user = { id: 'account-a' }, failSave = false, failDraft = false, confirms = 0, confirmAnswer = true;
   class Element {
     constructor() { this.nodes = new Map(); this.listeners = {}; this.value = ''; this.hidden = false; this.disabled = false; this.classList = { add() {} }; }
     set innerHTML(html) {
@@ -29,14 +29,17 @@ function harness() {
   const created = [], revoked = [];
   const objectURL = { createObjectURL(file) { const url = `blob:test-${created.length}`; created.push({ file, url }); return url; }, revokeObjectURL(url) { revoked.push(url); } };
   const sandbox = {
-    noteImages, createNoteImageQueue: record => createNoteImageQueue(record, objectURL),
+    noteImages,
+    noteThumbs,
+    prepareNoteUpload: file => prepareNoteUpload(file, {}),
+    createNoteImageQueue: record => createNoteImageQueue(record, objectURL),
     window: { getCurrentUser: () => user, uploadCardImage: async () => ({ url: 'https://image.test/photo.jpg' }) },
     document: { createElement: () => new Element(), body: { appendChild() {} } },
     localStorage: { getItem: k => storage.get(k) || null, setItem: (k, v) => { if (failDraft) throw Error('quota'); storage.set(k, v); }, removeItem: k => storage.delete(k) },
     modOf: key => ({ key, name: key, priorities: [{ key: 'P1', label: '普通' }] }),
     icon: () => '', esc: s => String(s), attr: s => String(s), isoToday: () => '2026-11-09',
     getData: () => data, persist: () => { if (failSave) throw Error('disk full'); }, save() { if (failSave) throw Error('disk full'); }, bump() {},
-    AppDialog: { confirm: async () => { confirms++; return true; } },
+    AppDialog: { confirm: async () => { confirms++; return confirmAnswer; } },
     RecordList: { placeNewAtTop() {} }, RecordMedia: {}, Trace: { track() {} },
     Toast: { show: (text, options) => notices.push({ text, options }) },
     bindLayer: config => {
@@ -48,11 +51,12 @@ function harness() {
   };
   vm.createContext(sandbox);
   vm.runInContext(source.replace(/^import .*;\n/gm, '').replace(/export /g, ''), sandbox);
-  return { api: sandbox, storage, data, layers, notices, created, revoked, setUser: v => { user = v; }, failSave: v => { failSave = v; }, failDraft: v => { failDraft = v; }, confirms: () => confirms };
+  return { api: sandbox, storage, data, layers, notices, created, revoked, setUser: v => { user = v; }, failSave: v => { failSave = v; }, failDraft: v => { failDraft = v; }, setConfirm: v => { confirmAnswer = v; }, confirms: () => confirms };
 }
 const field = (overlay, name) => overlay.querySelector(`#q-${name}`);
 const type = (overlay, name, value) => { field(overlay, name).value = value; overlay.emit('input'); };
-const tick = () => new Promise(resolve => setImmediate(resolve));
+// 上传前会先在本机压一遍（async），每次上传多一个微任务阶段，等待用连续几拍。
+const tick = async () => { for (let index = 0; index < 4; index += 1) await new Promise(resolve => setImmediate(resolve)); };
 
 test('note accepts text or image only, keeps legacy fields, defaults date without a preset', () => {
   const { api } = harness();
@@ -144,7 +148,7 @@ test('desktop paste uses existing uploader, failure retains file and text for re
   assert.equal(h.data.note[0].image, 'https://image.test/retry');
 });
 
-test('multi-select DOM flow keeps successes and pending files, retries only unfinished uploads', async () => {
+test('multi-select DOM flow keeps successes, blocks save and retries only the unfinished photos', async () => {
   const h = harness(), overlay = h.api.openEditor('note');
   const files = ['first.png', 'second.png', 'third.png'].map(name => ({ name, type: 'image/png' }));
   const calls = []; let fail = true;
@@ -160,16 +164,20 @@ test('multi-select DOM flow keeps successes and pending files, retries only unfi
   assert.deepEqual(calls, []);
   assert.match(field(overlay, 'images').innerHTML, /blob:test-0/);
   await field(overlay, 'save').click();
+  // 失败的一张不自动丢掉：拦住保存，留一个只重传未成功项的入口。
   assert.deepEqual(calls, ['first.png', 'second.png']);
-  assert.match(field(overlay, 'images').innerHTML, /src="https:\/\/image.test\/first.png"/);
-  assert.match(field(overlay, 'images').innerHTML, /上传失败，保存重试/);
-  assert.match(field(overlay, 'images').innerHTML, /待保存上传/);
-  assert.deepEqual(Array.from(h.api.readQuickDraft('note', 'account-a').images), ['https://image.test/first.png']);
-  field(overlay, 'close').click(); assert.equal(h.layers[0].isOpen(), true);
   assert.equal(h.data.note.length, 0);
-  assert.equal(field(overlay, 'content').value, 'batch draft');
-  fail = false; await field(overlay, 'save').click();
+  assert.equal(h.layers[0].isOpen(), true);
+  assert.match(field(overlay, 'images').innerHTML, /上传失败，保存重试/);
+  assert.match(field(overlay, 'error').textContent, /offline/);
+  assert.equal(field(overlay, 'retry').hidden, false);
+  assert.match(field(overlay, 'retry').textContent, /1 张/);
+  assert.deepEqual(Array.from(h.api.readQuickDraft('note', 'account-a').images), ['https://image.test/first.png']);
+  fail = false;
+  await field(overlay, 'retry').click();
+  // 重传只碰未成功的那两张，已上传的 first 不重复占流量。
   assert.deepEqual(calls, ['first.png', 'second.png', 'second.png', 'third.png']);
+  assert.equal(field(overlay, 'retry').hidden, true);
   assert.doesNotMatch(field(overlay, 'images').innerHTML, /上传失败|等待上传/);
   await field(overlay, 'save').click();
   assert.equal(h.data.note.length, 1);
@@ -184,6 +192,7 @@ test('account switch blocks save and async upload writes only original owner dra
   type(overlay, 'content', 'private');
   field(overlay, 'file').files = [{ type: 'image/png' }]; field(overlay, 'file').onchange();
   const saving = field(overlay, 'save').click();
+  await tick();
   h.setUser({ id: 'account-b' }); done({ url: 'https://image.test/private' }); await saving;
   await field(overlay, 'save').click();
   assert.equal(h.data.note.length, 0);
