@@ -4,7 +4,7 @@
 
 import Workout from "./workout.js";
 import { confirmsWorkoutSet, freeReference, recommendedExercises } from './workout-free.js';
-import { metricFields, derivedPace, inputMetricValue, recordUnit, treadmillGuidance } from "./workout-metrics.js";
+import { metricFields, metricSpec, derivedPace, inputMetricValue, recordUnit, treadmillGuidance } from "./workout-metrics.js";
 import WorkoutCatalog from "./workout-catalog.js";
 import { pawTrail } from "./critters.js";
 
@@ -105,6 +105,22 @@ function morePanel(set, exercise, { exerciseIndex, setIndex }) {
   return `<div class="set-more-panel" data-set-more-panel="${exerciseIndex}-${setIndex}" hidden>${fields.join("")}</div>`;
 }
 
+export // 组头那行只放能一眼读完的数字。有氧用 formatSetCompact 会带一整句解释，
+// 把“第 1 段”和删除叉挤成两行；完整说法留在字段下方的派生说明里。
+function lastHintLabel(set, exercise) {
+  if (!isCardio(exercise)) return Workout.formatSetCompact(set, exercise);
+  const parts = [];
+  const push = field => {
+    const raw = set?.[field];
+    if (raw == null || raw === "") return;
+    parts.push(`${inputMetricValue(field, raw, exercise)} ${metricSpec(field, exercise).unit}`);
+  };
+  push("duration_min");
+  push("distance_km");
+  if (exercise.exercise_id === "treadmill") push("treadmill_speed_kmh");
+  return parts.length ? `上次 ${parts.join(" · ")}` : "";
+}
+
 export function setRowActive(exercise, set, exerciseIndex, setIndex, previousSets) {
   const cardio = isCardio(exercise);
   // 自重类动作重量可负：负数=助力（弹力带/助力器械），0=纯自重，正数=负重腰带
@@ -123,13 +139,13 @@ export function setRowActive(exercise, set, exerciseIndex, setIndex, previousSet
   // 同一组序上一次怎么练的，直接贴在当前组上，衔接时有参照。
   // 只放数值本身："上次"这个前提由卡片级那行给出，同一件事不在两处各写一遍，完整语义留在 title。
   const last = previousSets?.[setIndex];
-  const lastCompact = last ? Workout.formatSetCompact(last, exercise) : "";
-  const lastHint = lastCompact ? `<button type="button" class="set-hint" data-fill-last="1" data-exercise="${exerciseIndex}" data-set="${setIndex}" title="点一下用上次这一组的数字">${escapeHtml(lastCompact)}</button>` : "";
+  const lastCompact = last ? lastHintLabel(last, exercise) : "";
+  const lastHint = lastCompact ? `<button type="button" class="set-hint" data-fill-last="1" data-exercise="${exerciseIndex}" data-set="${setIndex}" title="上次这一组：${escapeHtml(lastCompact)}">${escapeHtml(lastCompact)}</button>` : "";
   // 头部只保留"第 N 组"这一条信息：当前组已经是高亮的，再写"本次要填的组"是重复噪音。
   return `<div class="set-row is-active">
       <div class="set-row-head"><strong>第 ${setIndex + 1} ${recordUnit(exercise)}</strong>${lastHint}<button type="button" class="icon-action" data-set-delete="1" data-exercise="${exerciseIndex}" data-set="${setIndex}" title="删除本组" aria-label="删除第 ${setIndex + 1} ${recordUnit(exercise)}">×</button></div>
       <div class="set-fields${cardio ? " cardio-fields" : ""}">${fields}</div>
-      ${cardio ? metricSummaryHtml(exercise, set, `data-exercise="${exerciseIndex}" data-set="${setIndex}"`) : ""}
+      ${cardio ? metricSummaryHtml(exercise, set, `data-exercise="${exerciseIndex}" data-set="${setIndex}"`, true) : ""}
       <div class="set-more"><button type="button" class="set-more-toggle" data-set-more="1" data-exercise="${exerciseIndex}" data-set="${setIndex}" aria-expanded="false">本组备注</button>${morePanel(set, exercise, { exerciseIndex, setIndex })}</div>
     </div>`;
 }
@@ -163,10 +179,20 @@ function lastPerformanceHtml(previous, exercise) {
 // 它不替代完整编辑页：右上的「总览」随时退回去改历史组、删组、看动作说明。
 // 屏幕是深墨底，跟开场那滴墨是同一个语言：墨不是过场，是训练时的常驻背景。
 
-function metricSummaryHtml(exercise, set, attributes = "") {
+function metricSummaryHtml(exercise, set, attributes = "", compact = false) {
   const pace = derivedPace(set, exercise);
-  const text = [pace ? `记录时长配速 ${pace}（非移动时间）` : "", set.pace ? `原记录配速 ${set.pace}` : "", exercise.exercise_id === "stair_climber" ? "楼层与步数不换算；本机档位不是速度，不能跨机比较。" : "", treadmillGuidance(exercise)].filter(Boolean).join(" · ");
-  return `<p class="focus-hint" data-metric-summary ${attributes}>${escapeHtml(text)}</p>`;
+  const hasSetup = exercise.exercise_id === "treadmill"
+    && ["treadmill_speed_kmh", "treadmill_incline_pct"].some(field => set?.[field] != null && set[field] !== "");
+  const parts = [
+    pace ? `记录时长配速 ${pace}（非移动时间）` : "",
+    set.pace ? `原记录配速 ${set.pace}` : "",
+    exercise.exercise_id === "stair_climber" ? (compact ? "楼层与步数不换算" : "楼层与步数不换算；本机档位不是速度，不能跨机比较。") : "",
+    // 编辑卡里只说结论一句话，完整解释留给逐组屏（那里有位置展开）。
+    compact ? (hasSetup ? "恒定段设置，非全程平均" : "") : treadmillGuidance(exercise),
+  ].filter(Boolean);
+  const text = parts.join(" · ");
+  // 没话可说就不要留一个空段落占高度。
+  return text ? `<p class="focus-hint" data-metric-summary ${attributes}>${escapeHtml(text)}</p>` : "";
 }
 
 function focusField({ label, field, unit, value, step, min, integer, assistable, title, suggest }) {

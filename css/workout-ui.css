@@ -119,8 +119,8 @@ html, body { overflow-x:clip; }
 .set-index { flex:0 0 auto; font-size:12px; color:var(--text-secondary); font-weight:700; }
 /* 已录组右侧的轻箭头：紧跟在记录后面，表示整行可点开接着改 */
 .set-chevron { flex:0 0 auto; color:var(--text-tertiary); font-size:16px; line-height:1; }
-/* 上一组的参照值贴左，和组序号挨着；窄屏换行而不是截断 */
-.set-hint { flex:0 1 auto; min-width:0; text-align:left; font-size:12px; line-height:1.4; color:var(--text-tertiary); white-space:normal; overflow-wrap:anywhere; }
+/* 上一组的参照值贴左，和组序号挨着；一行装不下就截断，头部不要被一句说明撑成两行 */
+.set-hint { flex:0 1 auto; min-width:0; max-width:100%; text-align:left; font-size:12px; line-height:1.4; color:var(--text-tertiary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 /* 灰色提示可以点：只填空着的字段，等于「照上次这一组」 */
 button.set-hint { border:0; padding:0; background:none; cursor:pointer; font-family:inherit; text-decoration:underline dotted; text-underline-offset:2px; }
 button.set-hint:hover { color:var(--module-4); }
@@ -322,7 +322,10 @@ button.set-hint:hover { color:var(--module-4); }
   .set-row .icon-action { width:34px; height:34px; font-size:18px; }
   .set-fields { gap:8px; }
   .set-fields { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
-  .set-fields.cardio-fields { grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(46px,.7fr); }
+  .set-fields.cardio-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  /* 动作卡脚部三个操作在手机上要能稳当地点到，不再是一条 24px 的细字 */
+  .workout-app .session-exercise-foot { gap:6px 14px; padding:10px 14px; }
+  .workout-app .session-exercise-foot button { min-height:36px; display:inline-flex; align-items:center; }
   .set-fields input { height:40px; font-size:16px; }
   .stepper-btn { flex-basis:34px; font-size:18px; }
   /* 动作卡移动端：头部与脚部更舒展，组间歇胶囊回到正文流避免挤压 */
@@ -853,6 +856,8 @@ button.set-hint:hover { color:var(--module-4); }
 .focus-last.is-first { color:rgba(240,232,213,.34); }
 .focus-last.is-filled { color:rgba(240,232,213,.34); letter-spacing:.02em; }
 .focus-hint { margin:auto 0 12px; font-size:10.5px; letter-spacing:.04em; color:rgba(240,232,213,.42); }
+/** 逐组屏是深墨底，编辑卡是浅色卡：同一段派生说明要有各自的颜色与间距。 */
+.workout-app .set-row .focus-hint { margin:2px 0 0; color:var(--text-tertiary); font-size:11.5px; line-height:1.5; letter-spacing:0; }
 /* 逐组屏里两个主按钮同在 DOM，只切 hidden；浏览器默认的 [hidden] 优先级低于我们写的组件样式，这里显式置底 */
 .workout-focus [hidden] { display:none; }
 .focus-primary { width:100%; min-height:52px; border:0; border-radius:999px; background:#e8dcc0; color:#2e2316; font:inherit; font-size:14.5px; font-weight:700; letter-spacing:.04em; cursor:pointer; touch-action:manipulation; }
@@ -1071,4 +1076,6 @@ button.set-hint:hover { color:var(--module-4); }
   .workout-head-actions .danger { margin-left:auto; }
   .workout-app .workout-days { padding-top:0; }
   .workout-bottom-bar { position:sticky; bottom:calc(var(--workout-tabbar-h, 56px) + env(safe-area-inset-bottom)); z-index:5; background:var(--page-bg); padding:8px 0; }
+  /* sticky 吸在 tabbar 上方时，底边与 tabbar 之间会漏出几像素内容；用同色块把它盖住 */
+  .workout-bottom-bar::after { content:""; position:absolute; left:0; right:0; top:100%; height:36px; background:var(--page-bg); pointer-events:none; }
 }

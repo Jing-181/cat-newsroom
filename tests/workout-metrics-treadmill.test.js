@@ -29,9 +29,11 @@ test('段继承设置但清空完成字段，显式0不覆盖，旧pace和未知
 test('真实表单与逐组显示段、设置提示、负坡度；历史复制不称平均',()=>{
   const s=session({duration_min:10,treadmill_speed_kmh:6,treadmill_incline_pct:-2,pace:'old'});
   const html=setRowActive(s.exercises[0],s.exercises[0].sets[0],0,0,[]);
-  assert.match(html,/第 1 段/);assert.match(html,/本段设定速度/);assert.match(html,/不等于全程平均值/);assert.match(html,/无设置字段的旧记录/);
+  assert.match(html,/第 1 段/);assert.match(html,/本段设定速度/);
+  // 编辑卡只留一句结论；整段解释放在逐组屏，不然头部与卡片会被一句话撑成三行。
+  assert.match(html,/恒定段设置，非全程平均/);assert.doesNotMatch(html,/无设置字段的旧记录/);
   const input=html.match(/<input[^>]*data-set-field="treadmill_incline_pct"[^>]*>/)[0];assert.doesNotMatch(input,/min=/);assert.match(input,/value="-2"/);
-  const focus=V.editorHtml(s,'cardio',[],{focus:true,focusTarget:{exercise:0,set:0}});assert.match(focus,/加一段/);assert.match(focus,/完成这段/);
+  const focus=V.editorHtml(s,'cardio',[],{focus:true,focusTarget:{exercise:0,set:0}});assert.match(focus,/加一段/);assert.match(focus,/完成这段/);assert.match(focus,/不等于全程平均值/);
   assert.match(V.detailHtml(s),/本段设定坡度 -2 %/);
   assert.match(V.buildCopyText(s),/第 1 段/);assert.match(V.buildCopyText(s),/原记录配速 old/);
   assert.equal('distance_km' in s.exercises[0].sets[0],false);

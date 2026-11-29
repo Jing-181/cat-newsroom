@@ -426,6 +426,12 @@ function mount(container, options) {
     if (rerender) render();
   }
 
+  // 系统开了减动效就不做平滑滚动，直接到位置。
+  function prefersReducedMotion() {
+    try { return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches); }
+    catch (_) { return false; }
+  }
+
   // 放弃当前训练：完整页的「放弃」与逐组空态的「放弃这次训练」是同一条路径
   async function abandonSession() {
     if (!session) return;
@@ -1096,6 +1102,11 @@ function mount(container, options) {
       expandedDone.add(exercise.id);
       Trace.track("workout_set_add", { ex_index: exerciseIndex, set_index: exercise.sets.length - 1 });
       updateSession();
+      // 重渲染会把新组放到卡片底部：不滚一下，点了「加一X」看起来像没反应。
+      requestAnimationFrame(() => {
+        const card = container.querySelector(`.session-exercise[data-exercise-card="${exerciseIndex}"]`);
+        card?.querySelector(".set-row.is-active")?.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+      });
     }));
     // 唯一改变展开状态的入口：点某一组就展开它，同时收起本动作的其它组与别的动作。
     // 不做"填完自动收"——只有用户点了别处，当前这组才收起来。
