@@ -215,7 +215,7 @@ function focusHtml(session, selectedDay, target, history = []) {
   // 还没动作：也停在逐组屏里加，不再退回整页。训练的第一个决定就是「练什么」。
   if (!target) {
     return `<section class="workout-app workout-focus" data-focus-root>
-      <div class="focus-top"><span class="focus-kicker">训练中 · ${escapeHtml(session._free_training ? '自由训练' : dayName(selectedDay))}</span><div class="focus-top-actions"><button type="button" class="focus-overview" data-open-atlas>图鉴</button><button type="button" class="focus-overview" data-focus-overview-open>总览</button></div></div>
+      <div class="focus-top"><span class="focus-kicker">训练中 · ${escapeHtml(session._free_training ? '自由训练' : dayName(selectedDay))}</span><div class="focus-top-actions"><button type="button" class="focus-overview" data-focus-overview-open>总览</button></div></div>
       <div class="focus-empty"><p class="focus-empty-kicker">今天还没有动作</p><h2>先挑一个练的</h2><p class="focus-empty-sub">加完就从第一组开始记，其他都不用管。</p></div>
       <div class="focus-actions"><button type="button" class="focus-primary" data-focus-add-exercise>+ 加动作</button></div>
       <p class="focus-extras"><button type="button" data-focus-cancel>放弃这次训练</button></p>
@@ -255,10 +255,8 @@ function focusHtml(session, selectedDay, target, history = []) {
     return `<i class="focus-dot${done ? " is-done" : ""}${now}"></i>`;
   }).join("");
 
-  // 当前组：第 N / M 组与下面的进度点是同一条信息的两半，排在一行；右侧是本组停留的临时计时。
-  // 以前 N 只在底部小字和几条细横里，训练中一眼扫不到现在记到第几组。
-  // 本组停留只作参考（算间歇），不写进记录；页面不可见时按真实时间算（由 tick 里的时间戳决定）。
-  const setBar = `<div class="focus-setbar"><button type="button" class="focus-group-menu" data-focus-group-menu aria-label="${recordUnit(exercise)}操作（也可长按记录号）" aria-haspopup="dialog"><span class="focus-setpos" data-focus-setpos>第 <b>${target.set + 1}</b> / ${totalSets} ${recordUnit(exercise)}</span><span class="focus-group-label">${recordUnit(exercise)}操作 ···</span></button><div class="focus-dots" aria-hidden="true">${dots}</div><span class="focus-dwell" data-focus-dwell>本${recordUnit(exercise)}停留 00:00</span></div>`;
+  // 这一行只留「第几组」和删除：删除是这里唯一的组操作，不必再开一层弹窗点第二次。
+  const setBar = `<div class="focus-setbar"><span class="focus-setpos" data-focus-setpos>第 <b>${target.set + 1}</b> / ${totalSets} ${recordUnit(exercise)}</span><div class="focus-dots" aria-hidden="true">${dots}</div><span class="focus-dwell" data-focus-dwell>本${recordUnit(exercise)}停留 00:00</span><button type="button" class="focus-set-delete" data-focus-set-delete aria-label="删除第 ${target.set + 1} ${recordUnit(exercise)}" title="删除这一${recordUnit(exercise)}">×</button></div>`;
 
   // 动作之间的切换：逐组屏原来只有「总览」一条出口，换个动作要先开弹窗、再点某一组。
   // 现在当前动作名下面直接给上/下一个，训练中换动作不用离开这一屏。
@@ -283,7 +281,7 @@ function focusHtml(session, selectedDay, target, history = []) {
   const lastText = !previousText ? "这个动作首次记录" : (suggestionOn ? `上次这${recordUnit(exercise)}的数字已填入，直接完成或改数字` : `上次这${recordUnit(exercise)}`);
 
   return `<section class="workout-app workout-focus" data-focus-root>
-      <div class="focus-top"><span class="focus-kicker">训练中 · ${escapeHtml(session._free_training ? '自由训练' : dayName(selectedDay))}</span><span class="focus-clock"><i>整场</i><b class="focus-timer" data-focus-timer>00:00</b></span><div class="focus-top-actions"><button type="button" class="focus-overview" data-open-atlas>图鉴</button><button type="button" class="focus-overview" data-focus-overview-open>总览</button></div></div>
+      <div class="focus-top"><span class="focus-kicker">训练中 · ${escapeHtml(session._free_training ? '自由训练' : dayName(selectedDay))}</span><span class="focus-clock"><i>整场</i><b class="focus-timer" data-focus-timer>00:00</b></span><div class="focus-top-actions"><button type="button" class="focus-overview" data-focus-overview-open>总览</button></div></div>
       <div class="focus-heading">
       <div class="focus-head"><h2><button type="button" class="focus-name" data-focus-info>${escapeHtml(exercise.name)}</button></h2><p>${escapeHtml(exercise.body_part)} · ${escapeHtml(exercise.equipment)}</p></div>
       ${nav}
@@ -364,13 +362,13 @@ function editorHtml(session, selectedDay, history = [], uiState = {}) {
   if (uiState.focus) {
     return focusHtml(session, selectedDay, uiState.focusTarget, history);
   }
-  return `<section class="workout-app">
-      <div class="workout-head"><div><h2>${editing ? "编辑" : "记录"}${escapeHtml(session.title)}</h2><p>${escapeHtml(session.date)} · 草稿会自动保存在本机</p></div><div class="workout-head-actions"><button type="button" class="workout-btn compact" data-open-atlas>运动图鉴</button><button type="button" class="workout-btn compact" data-focus-enter>逐组记录</button><button type="button" class="workout-btn danger" id="workout-cancel">${editing ? "退出编辑" : "放弃"}</button></div></div>
-      <div class="workout-days">${dayButtons(selectedDay)}</div>
+  return `<section class="workout-app${editing ? " is-editing" : ""}">
+      <div class="workout-head"><div><h2>${editing ? "编辑 · " : "记录 · "}${escapeHtml(session.title)}</h2><p>${editing ? `${escapeHtml(session.date)} · 改完点下面的保存` : `${escapeHtml(session.date)} · 草稿会自动保存在本机`}</p></div><div class="workout-head-actions">${editing ? "" : `<button type="button" class="workout-btn compact" data-open-atlas>运动图鉴</button><button type="button" class="workout-btn compact" data-focus-enter>逐组记录</button>`}<button type="button" class="workout-btn danger" id="workout-cancel">${editing ? "退出编辑" : "放弃"}</button></div></div>
+      ${editing ? "" : `<div class="workout-days">${dayButtons(selectedDay)}</div>`}
       ${statsHtml(stats)}
-      ${session.exercises.length ? trackedHtml(history, { exerciseIds: session.exercises.map(item => item.exercise_id) }) : ""}
+      ${editing || !session.exercises.length ? "" : trackedHtml(history, { exerciseIds: session.exercises.map(item => item.exercise_id) })}
       <div class="workout-layout">
-        <main class="workout-panel"><div class="workout-panel-title"><span>当前训练</span><button type="button" class="workout-btn compact" id="workout-add-exercise">+ 添加动作</button></div><div class="session-list">${session.exercises.length ? session.exercises.map((exercise, exerciseIndex) => {
+        <main class="workout-panel"><div class="workout-panel-title"><span>当前训练</span></div><div class="session-list">${session.exercises.length ? session.exercises.map((exercise, exerciseIndex) => {
           const previous = previousMap[exercise.exercise_id] ?? Workout.previousPerformance(history, exercise.exercise_id);
           const progress = progressText(exercise);
           const advice = Workout.restAdvice(exercise);
@@ -404,7 +402,7 @@ function editorHtml(session, selectedDay, history = [], uiState = {}) {
           ${exercise._plan ? `<p class="dialog-sub">${escapeHtml(planHintText(exercise))}</p>` : ''}
           ${compact ? "" : lastPerformanceHtml(previous, exercise)}
           <div class="set-list">${setRows(exercise, exerciseIndex, openIndex, previous?.sets, compact)}</div>
-          <div class="session-exercise-foot"><button type="button" data-set-add="${exerciseIndex}">+ 加一${recordUnit(exercise)}</button>${compact ? "" : `<span class="rest-advice" title="${escapeHtml(advice.reason)}">组间歇建议 <b>${escapeHtml(advice.minutes)}</b>（${escapeHtml(advice.label)}）</span>`}<button type="button" data-exercise-info="${exerciseIndex}">动作说明</button></div></article>`;
+          <div class="session-exercise-foot"><button type="button" data-set-add="${exerciseIndex}">+ 加一${recordUnit(exercise)}</button>${compact || editing ? "" : `<span class="rest-advice" title="${escapeHtml(advice.reason)}">组间歇建议 <b>${escapeHtml(advice.minutes)}</b>（${escapeHtml(advice.label)}）</span>`}<button type="button" data-exercise-info="${exerciseIndex}">动作说明</button></div></article>`;
         }).join("") : `<div class="session-empty">点击“添加动作”安排本次训练。</div>`}</div></main>
       </div>
       <section class="workout-completion${completionOpen ? " is-open" : " is-collapsed"}" aria-label="结束训练">
@@ -553,12 +551,20 @@ function historyHtml(records) {
     if (key !== month) { month = key; groups.push({ month: key, items: [] }); }
     groups[groups.length - 1].items.push({ record, info });
   });
-  return `${trackedHtml(records)}<div class="workout-history">${groups.map(group => {
-      // 月份标签：2026-09 → 2026 年 9 月。两位月份以前会原样漏出去，因为旧写法只匹配个位数字。
-      const label = group.month ? group.month.replace(/-(\d{1,2})$/, (_, month) => ` 年 ${Number(month)} 月`) : "日期未记录";
-      const rows = group.items.map(({ record, info }) => historyRowHtml(record, info)).join("");
-      return `<section class="history-group-block"><h5 class="history-month">${escapeHtml(label)}</h5><div class="history-group">${rows}</div></section>`;
-    }).join("")}</div>`;
+  const renderGroup = group => {
+    // 月份标签：2026-09 → 2026 年 9 月。两位月份以前会原样漏出去，因为旧写法只匹配个位数字。
+    const label = group.month ? group.month.replace(/-(\d{1,2})$/, (_, value) => ` 年 ${Number(value)} 月`) : "日期未记录";
+    const rows = group.items.map(({ record, info }) => historyRowHtml(record, info)).join("");
+    return `<section class="history-group-block"><h5 class="history-month">${escapeHtml(label)}</h5><div class="history-group">${rows}</div></section>`;
+  };
+  // 首屏只铺最近两个月：记录一多，整张运动页会被历史撑到要滑好几屏才到底。
+  const recent = groups.slice(0, 2);
+  const older = groups.slice(2);
+  const olderCount = older.reduce((sum, group) => sum + group.items.length, 0);
+  const olderHtml = older.length
+    ? `<details class="history-more"><summary><span>更早的 ${olderCount} 条</span><em>展开</em></summary>${older.map(renderGroup).join("")}</details>`
+    : "";
+  return `${trackedHtml(records)}<div class="workout-history">${recent.map(renderGroup).join("")}${olderHtml}</div>`;
 }
 
 function idleHtml(selectedDay, records) {

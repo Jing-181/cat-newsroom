@@ -295,7 +295,8 @@ function mount(container, options) {
     const totalExercises = session.exercises.length;
     root.querySelector('[data-focus-addset]').textContent = `＋ 加一${recordUnit(exercise)}`;
     root.querySelector('[data-focus-done]').textContent = `完成这${recordUnit(exercise)}`;
-    root.querySelector('.focus-group-label').textContent = `${recordUnit(exercise)}操作 ···`;
+    // 删除按钮指向屏幕上正在看的那一组，组号变了描述也得跟着变。
+    root.querySelector('[data-focus-set-delete]')?.setAttribute('aria-label', `删除第 ${target.set + 1} ${recordUnit(exercise)}`);
     const nav = root.querySelector(".focus-nav");
     if (totalExercises > 1 && nav?.dataset.count !== String(totalExercises)) { render(); return; }
 
@@ -860,18 +861,6 @@ function mount(container, options) {
     if (focusMode) paintFocus(0); else render();
   }
 
-  function openGroupMenu() {
-    const scope = focusScope();
-    if (!scope || destroyed) return;
-    const last = scope.exercise.sets.length <= 1;
-    const unit = recordUnit(scope.exercise);
-    const dialog = openDialog(`<div class="dialog-head"><h3>第 ${scope.setIndex + 1} ${unit} · ${unit}操作</h3><button type="button" class="icon-action" data-dialog-close aria-label="关闭">×</button></div><p>${last ? `至少保留一${unit}，不会删除整个动作。` : `也可以长按记录号打开此菜单；已有数据的${unit}删除前会确认。`}</p><div class="dialog-actions"><button type="button" class="workout-btn danger" data-delete-current${last ? ' disabled' : ''}>删除当前${unit}</button><button type="button" class="workout-btn" data-dialog-close>取消</button></div>`, { ink: true });
-    dialog.querySelector('[data-delete-current]').addEventListener('click', () => {
-      dialog.close();
-      deleteSet(scope.exerciseIndex, scope.setIndex);
-    });
-  }
-
   function wireEditor() {
     // 已完成动作的收小 / 展开：整卡可点，但卡内的真实控件优先（加一组、动作说明、删除都不触发折叠）。
     // 用容器级事件委派并只绑一次，重渲染不会重复叠加监听。
@@ -1032,8 +1021,12 @@ function mount(container, options) {
     // 左右滑动切组 / 切动作：与上/下一个动作按钮是同一条推进线，步长小一档。
     // 从输入框里开始的横向拖动不算：那里留给输入框自己用。
     const focusRoot = container.querySelector("[data-focus-root]");
-    if (focusRoot) gestureCleanup = bindFocusGestures(focusRoot, { step: stepFocus, openGroup: openGroupMenu });
-    container.querySelector('[data-focus-group-menu]')?.addEventListener('click', openGroupMenu);
+    if (focusRoot) gestureCleanup = bindFocusGestures(focusRoot, { step: stepFocus });
+    // 组操作只剩删除：点一下就删，已有数据的组仍会先问一句。
+    container.querySelector('[data-focus-set-delete]')?.addEventListener('click', () => {
+      const scope = focusScope();
+      if (scope) deleteSet(scope.exerciseIndex, scope.setIndex);
+    });
     // 点动作名看要点：训练中不离开这一屏就能确认动作怎么走
     container.querySelector("[data-focus-info]")?.addEventListener("click", () => {
       const scope = focusScope();

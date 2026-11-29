@@ -11,8 +11,9 @@ test("训练编辑器提供日期、动作弹窗和保存入口", () => {
   const session = workout.createSession("chest", new Date(2026, 7, 20));
   const html = view.editorHtml(session, "chest");
   assert.match(html, /id="workout-date"/);
-  assert.match(html, /id="workout-add-exercise"/);
   assert.match(html, /id="workout-add-floating"/);
+  // 添加动作只留吸底那一个入口：面板标题旁边不再重复一个「+ 添加动作」。
+  assert.doesNotMatch(html, /id="workout-add-exercise"/);
   assert.match(html, />结束训练</);
 });
 
