@@ -4,7 +4,7 @@
 import { ref, onMounted, onBeforeUnmount } from "vue";
 import { modOf } from "../lib/config.js";
 import { icon } from "../lib/icons.js";
-import { today, dateStr, streak } from "../lib/utils.js";
+import { today } from "../lib/utils.js";
 import { getData, persist, subscribe } from "../lib/store.js";
 import RecordList from "../lib/record-list.js";
 import RecordMedia from "../lib/record-media.js";
@@ -36,7 +36,7 @@ function recordListBody(m, it, q) {
   const page = RecordList.paginate(it, recordPage, RECORD_PAGE_SIZE);
   recordPage = page.page;
   return page.items.length ? page.items.map(x => recHTML(m, x)).join("")
-    : `<div class="empty"><span class="e">${icon(m.icon, 28)}</span><div>${q ? "没有匹配的记录" : "还没有记录，点右上角「新建」添加第一条吧"}</div></div>`;
+    : `<div class="empty"><span class="e">${icon(m.icon, 28)}</span><div>${q ? "没有匹配的记录" : "还没有记录，点右上角的加号添加第一条吧"}</div></div>`;
 }
 
 // 仅刷新受搜索影响的记录列表与计数，不重建搜索框（避免打断中文输入法）
@@ -52,19 +52,6 @@ function renderResults() {
   wireModule();
 }
 
-// 更新模块头部摘要（勾选后即时刷新）
-function updateModuleSummary() {
-  const module = mod();
-  const items = getData()[props.moduleKey] || [];
-  const value = module.type === "todo"
-    ? items.filter(item => item.done).length
-    : items.filter(item => item.log && item.log[today()]).length;
-  const total = items.length;
-  const percent = total ? Math.round(value / total * 100) : 0;
-  const valueEl = root.value.querySelector(".hero-v"); if (valueEl) valueEl.textContent = `${value}/${total}`;
-  const bar = root.value.querySelector(".hero-bar i"); if (bar) bar.style.width = `${percent}%`;
-}
-
 function wireModule() {
   const m = mod();
   const scope = root.value;
@@ -72,13 +59,14 @@ function wireModule() {
     e.stopPropagation();
     const x = (getData()[props.moduleKey]).find(i => i.id == el.dataset.id);
     if (m.type === "todo") x.done = !x.done;
-    else if (m.type === "checkin") { x.log = x.log || {}; const t = today(); x.log[t] ? delete x.log[t] : x.log[t] = true; }
-    persist(props.moduleKey, x, { render: false });
-    // 待办勾选完成后重排：完成项自动收进「已完成」折叠区
-    if (m.type === "todo") { renderResults(); updateModuleSummary(); return; }
-    el.classList.toggle("on", m.type === "todo" ? !!x.done : !!(x.log && x.log[today()]));
-    el.closest(".rec")?.querySelector(".rname")?.classList.toggle("done", !!x.done);
-    updateModuleSummary();
+    else if (m.type === "checkin") {
+      const date = el.dataset.date || today();
+      if (date > today()) return;
+      x.log ||= {};
+      if (x.log[date]) delete x.log[date];
+      else x.log[date] = true;
+    }
+    persist(props.moduleKey, x);
   });
   scope.querySelectorAll("[data-edit]").forEach(el => el.onclick = () => openEditor(props.moduleKey, (getData()[props.moduleKey]).find(i => i.id == el.dataset.edit)));
   // 点击卡片图片弹出完整原图，不触发展开编辑
@@ -123,19 +111,17 @@ function render() {
 
   let head = "";
   if (m.type === "finance") {
-    const inc = all.filter(x => x.type === "income").reduce((a, x) => a + +x.amount, 0);
-    const exp = all.filter(x => x.type === "expense").reduce((a, x) => a + +x.amount, 0);
-    head = `<div class="mod-summary">
-      <div class="mini"><div class="l">收入</div><div class="v" style="color:var(--module-1)">¥${inc}</div></div>
-      <div class="mini"><div class="l">支出</div><div class="v" style="color:var(--danger)">¥${exp}</div></div>
-      <div class="mini"><div class="l">结余</div><div class="v">¥${inc - exp}</div></div>
-      <div class="mini"><div class="l">笔数</div><div class="v">${all.length}</div></div></div>`;
+    const month = all.filter(item => item.date?.slice(0, 7) === t.slice(0, 7));
+    const total = type => month.filter(item => item.type === type).reduce((sum, item) => sum + Math.round(Number(item.amount || 0) * 100), 0);
+    const inc = total('income'), exp = total('expense');
+    const currency = cents => `¥${(cents / 100).toLocaleString('zh-CN', { maximumFractionDigits: 2 })}`;
+    head = headHero(m, currency(exp), `${Number(t.slice(5, 7))} 月支出`, `收入 ${currency(inc)}　结余 ${currency(inc - exp)}`);
   } else if (m.type === "todo") {
     const done = all.filter(x => x.done).length;
     head = headHero(m, `${done}/${all.length}`, "已完成");
   } else if (m.type === "checkin") {
     const done = all.filter(x => x.log && x.log[t]).length;
-    head = headHero(m, `${done}/${all.length}`, "今日已打卡");
+    head = headHero(m, `${done} / ${all.length} 项`, "今天已完成", "打卡后，花园会多开几朵花。");
   } else if (m.type === "progress") {
     const p = avgProgressOf(all);
     head = headHero(m, `${p.value}%`, `平均进度 · ${all.length} 项`);
@@ -146,10 +132,8 @@ function render() {
 
   const body = recordListBody(m, it, q);
 
-  root.value.innerHTML = `<div class="page-header"><div><p class="page-eyebrow">${props.moduleKey === 'hot' ? 'Daily collection' : 'Life journal'}</p><h2>${m.name}</h2><p>${m.desc}</p></div><div class="spacer"></div><span class="date-chip">${icon("calendar", 14)} ${dateStr()}</span></div>
-    <div class="toolbar page-toolbar">
-      <div class="search-box">${icon("search", 15, 2.2)}<input id="search" type="search" aria-label="搜索记录" placeholder="搜索…" value="${attr(searchQ)}"/></div>
-      <div class="spacer"></div><button class="btn" id="btn-new">${icon("plus", 16, 2.2)}新建</button></div>
+  root.value.innerHTML = `<div class="toolbar page-toolbar">
+      <div class="search-box">${icon("search", 15, 2.2)}<input id="search" type="search" aria-label="搜索记录" placeholder="搜索…" value="${attr(searchQ)}"/></div></div>
     ${head}
     <div class="mod-layout">
       <div class="mod-main">
@@ -163,7 +147,6 @@ function render() {
   s.addEventListener("compositionstart", () => { composing = true; });
   s.addEventListener("compositionend", () => { composing = false; refresh(); });
   s.addEventListener("input", () => { if (!composing) refresh(); });
-  root.value.querySelector("#btn-new").onclick = () => openEditor(props.moduleKey, null);
   wireModule();
 }
 

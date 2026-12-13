@@ -1,6 +1,6 @@
 <script setup>
-// 今日头版：保留旧卡片顺序，收起重复统计；输入组件不随数据刷新重建。
-import { ref, computed, onMounted, onUpdated, onBeforeUnmount } from "vue";
+import { inject, watch, ref, computed, onMounted, onUpdated, onBeforeUnmount } from "vue";
+import { useRouter } from 'vue-router';
 import { CONFIG } from "../../lib/config.js";
 import { icon, esc } from "../../lib/icons.js";
 import { weekDates, pad2, today } from "../../lib/utils.js";
@@ -11,44 +11,75 @@ import { trainingReviewSlotHTML, initTrainingReview } from "../../lib/training-r
 import { dailyCopySlotHTML, initDailyCopy } from "../../lib/daily-copy.js";
 import { DEFAULT_HOME_ORDER, visibleHomeOrder } from "../../lib/home-layout.js";
 import { readTrend, writeTrendDay } from "../../lib/week-state.js";
-import { pendingTasks, completedThisWeek } from "../../lib/life-feed.js";
+import { dailyTasks, taskDate } from "../../lib/life-feed.js";
 import Workout from "../../lib/workout.js";
 import WorkoutPlan from "../../lib/workout-plan.js";
 import WorkoutUI from "../../lib/workout-ui.js";
 import QuickCapture from "../../components/QuickCapture.vue";
 import WeatherMasthead from "../../components/WeatherMasthead.vue";
-import CharacterWorld from '../../components/CharacterWorld.vue';
+import IsleCalendar from '../../components/IsleCalendar.vue';
+import { face, sticker } from '../../lib/isle-art.js';
+import { trainingNames, weekNames } from '../../lib/isle.js';
+import { Activity, ArrowRight, BookOpen, CalendarDays, Cat, ChartNoAxesColumn, Check, ChevronRight, Droplets, Plus } from 'lucide-vue-next';
 import Toast from "../../lib/toast.js";
 
 const emit = defineEmits(["navigate"]);
+const router = useRouter();
 const root = ref(null), revision = ref(0), currentDay = ref(today());
-const wideHome = ref(false);
-const order = computed(() => {
+
+const calendar = ref(null), selected = ref(today()), weather = inject('isle-weather');
+const moods = ['低落', '疲惫', '平静', '开心', '超棒'];
+const habitIcons = [Droplets, Activity, Cat, BookOpen];
+const order = computed(() => { revision.value; return visibleHomeOrder(getData().__homeOrder, DEFAULT_HOME_ORDER); });
+const week = computed(() => weekDates(new Date(selected.value + 'T12:00:00')));
+const selectedToday = computed(() => selected.value === currentDay.value);
+const dayLabel = computed(() => selectedToday.value ? '今日' : Number(selected.value.slice(5, 7)) + ' 月 ' + Number(selected.value.slice(8)) + ' 日');
+const tasks = computed(() => { revision.value; return dailyTasks(getData().todo, selected.value, currentDay.value); });
+const marked = computed(() => {
   revision.value;
-  const saved = getData().__homeOrder;
-  const keys = visibleHomeOrder(getData().__homeOrder, DEFAULT_HOME_ORDER);
-  if (wideHome.value && (!Array.isArray(saved) || !saved.length)) return ['clock', 'daily', ...keys.filter(key => !['clock', 'daily'].includes(key))];
-  return keys;
+  return new Set((getData().todo || []).filter(item => !item.deleted_at).map(item => taskDate(item, currentDay.value)));
 });
-const pairWeather = computed(() => wideHome.value && Math.abs(order.value.indexOf('clock') - order.value.indexOf('daily')) === 1 && order.value.includes('clock') && order.value.includes('daily'));
-let homeMedia;
-function updateHomeWidth() { wideHome.value = homeMedia.matches; }
-const tasks = computed(() => { revision.value; return pendingTasks(getData().todo); });
-const pendingCount = computed(() => { revision.value; return (getData().todo || []).filter(x => !x.done && !x.deleted_at).length; });
-const trainingCount = computed(() => { revision.value; currentDay.value; return completedThisWeek(getData().sport).length; });
-const mood = computed(() => { revision.value; currentDay.value; return readTrend()[(new Date().getDay() + 6) % 7]; });
-const hasDraft = computed(() => { revision.value; return WorkoutUI.hasDraft(); });
+const habits = computed(() => { revision.value; return (getData().checkin || []).filter(item => !item.deleted_at); });
+const moodIndex = computed(() => weekDates(new Date(currentDay.value + 'T12:00:00')).indexOf(selected.value));
+const mood = computed(() => { revision.value; return readTrend()[moodIndex.value]; });
+const training = computed(() => {
+  revision.value;
+  const { day, draft } = WorkoutUI.trainingSelection();
+  const records = data().sport || [];
+  const completed = Workout.sessionsOnDate(records, selected.value).filter(item => item.status === 'completed');
+  const ongoing = selectedToday.value && draft;
+  const session = ongoing || completed[0];
+  const last = session || Workout.lastSessionForDay(records, day);
+  const summary = last && Workout.summary(last);
+  const heading = ongoing ? '继续训练' : completed.length ? (selectedToday.value ? '今天练过了' : dayLabel.value + '训练') : '今日训练';
+  const title = session?.title || trainingNames[day];
+  const facts = summary ? [summary.exerciseCount + ' 个动作', summary.duration ? summary.duration + ' 分钟' : summary.setCount + ' 组'].join(' · ') : '选择动作，开始第一练';
+  return { visible: selectedToday.value || !!session, record: !selectedToday.value && session?.id, heading, title, facts: (!session && last ? '上次 ' : '') + facts };
+});
+function openTraining() {
+  if (training.value.record) return router.push({ name: 'sport', query: { record: training.value.record } });
+  go('sport');
+}
+watch(currentDay, (date, previous) => { if (selected.value === previous) selected.value = date; });
+function addTask() { openEditor('todo', null, { date: selected.value }); }
+function toggleHabit(item) {
+  const log = { ...item.log };
+  if (log[selected.value]) delete log[selected.value];
+  else log[selected.value] = true;
+  changeRecord('checkin', item, { log });
+}
+function toggleTask(item) { changeRecord('todo', item, { done: !item.done }); }
 function go(key) { emit('navigate', key); }
 function data() { return getData(); }
-function toggleTask(item) {
+function changeRecord(moduleKey, item, changes) {
   const before = { ...item };
-  item.done = !item.done; item.updated_at = new Date().toISOString(); delete item.__seed;
+  Object.assign(item, changes); item.updated_at = new Date().toISOString(); delete item.__seed;
   try { save(); } catch { Object.keys(item).forEach(key => delete item[key]); Object.assign(item, before); Toast.show('未能保存，请重试'); return; }
-  try { window.syncRecord?.({ moduleKey: 'todo', record: item }); } catch { Toast.show('本机已保存，同步暂未发出'); }
+  try { window.syncRecord?.({ moduleKey, record: item }); } catch { Toast.show('本机已保存，同步暂未发出'); }
   bump();
 }
 function setMood(value) {
-  try { writeTrendDay((new Date().getDay() + 6) % 7, value === mood.value ? null : value); revision.value++; }
+  try { writeTrendDay(moodIndex.value, value === mood.value ? null : value); revision.value++; }
   catch { Toast.show('状态未能保存，请重试'); }
 }
 function goalsTileHTML() {
@@ -106,55 +137,81 @@ async function loadHomeOrder() {
   } catch { /* 离线仍使用本地排序。 */ }
 }
 onMounted(() => {
-  homeMedia = matchMedia('(min-width: 1180px)'); updateHomeWidth(); homeMedia.addEventListener('change', updateHomeWidth);
   mounted = true; ensurePomodoroController(); initWidgets();
   unsubscribe = subscribe(refresh);
   window.addEventListener('home-order-changed', refresh);
-  timer = setInterval(() => { currentDay.value = today(); pomoUpdate(); }, 1000);
+  timer = setInterval(() => { currentDay.value = today(); pomoUpdate(); }, 15000);
   loadHomeOrder();
 });
 onUpdated(initWidgets);
-onBeforeUnmount(() => { homeMedia?.removeEventListener('change', updateHomeWidth); mounted = false; unsubscribe?.(); clearInterval(timer); window.removeEventListener('home-order-changed', refresh); });
+onBeforeUnmount(() => { mounted = false; unsubscribe?.(); clearInterval(timer); window.removeEventListener('home-order-changed', refresh); });
 </script>
 
 <template>
-  <div ref="root" class="home-edition">
-    <div class="home-grid" :class="{ 'home-weather-pair': pairWeather }">
-      <template v-for="key in order" :key="key">
-        <template v-if="key === 'clock'">
-          <WeatherMasthead :compact-desktop="pairWeather" />
-        </template>
-        <QuickCapture v-else-if="key === 'quick'" class="home-wide" @navigate="go" />
-        <section v-else-if="key === 'todo'" class="life-panel home-wide">
-          <header class="life-heading"><h3>今天要做</h3><button class="life-link" @click="go('todo')">全部事项 · {{ pendingCount }}</button></header>
-          <p v-if="!tasks.length" class="life-caption">眼前没有未完成事项，留点空闲给自己。</p>
-          <div v-for="task in tasks" :key="task.id" class="home-task"><input type="checkbox" :checked="task.done" :aria-label="`完成 ${task.title}`" @change="toggleTask(task)"><button @click="openEditor('todo', task)">{{ task.title }}</button><span v-if="task.pinned" class="life-caption">置顶</span></div>
-          <p v-if="pendingCount > tasks.length" class="life-caption">先看这 {{ tasks.length }} 件，其余在事项里。</p>
+  <div ref="root" class="isle-day">
+    <div class="isle-ui">
+      <div class="titlebar">
+        <h2>我的一天</h2>
+        <button class="soft" @click="go('insight')"><ChartNoAxesColumn :size="17" />周报</button>
+        <button class="mini" @click="calendar.open()" aria-label="日历"><CalendarDays :size="21" /></button>
+      </div>
+      <IsleCalendar ref="calendar" :current-day="currentDay" :selected="selected" :marked="marked" @select="selected = $event" />
+    </div>
+    <template v-for="key in order" :key="key">
+      <div v-if="key === 'clock'" class="isle-ui">
+        <div class="dates">
+          <button v-for="(date,index) in week" :key="date" :aria-label="date" :aria-pressed="date === selected" :class="{ chosen: date === selected }" @click="selected = date">
+            <small>{{ weekNames[index] }}</small><strong>{{ Number(date.slice(-2)) }}</strong><i v-if="marked.has(date)"></i>
+          </button>
+        </div>
+      </div>
+      <div v-else-if="key === 'todo'" class="isle-ui">
+        <section class="agenda">
+          <div class="rowhead">
+            <button @click="go('todo')"><h3>{{ dayLabel }}事项</h3><span class="count">{{ tasks.filter(item => item.done).length }} / {{ tasks.length }}</span></button>
+            <button class="mini" aria-label="新增事项" @click="addTask"><Plus :size="20" /></button>
+          </div>
+          <div class="checkrow" v-for="task in tasks.slice(0,4)" :key="task.id" :class="{ checked: task.done }">
+            <button class="tick" :aria-label="(task.done ? '恢复' : '完成') + task.title" :aria-pressed="task.done" @click="toggleTask(task)"><Check :size="14" :stroke-width="3" /></button>
+            <button class="rowbody" @click="openEditor('todo', task)"><span>{{ task.title }}</span><time>{{ task.time || (task.pinned ? '置顶' : '') }}</time></button>
+          </div>
+          <button class="soft full" v-if="tasks.length > 4" @click="go('todo')">全部 {{ tasks.length }} 件事项 <ArrowRight :size="16" /></button>
+          <button v-if="!tasks.length" class="empty" @click="addTask">这天还没安排，添加一件事</button>
         </section>
-        <section v-else-if="key === 'trend'" class="life-panel">
-          <header class="life-heading"><h3>今天的状态</h3><button class="life-link" @click="go('insight')">看本周</button></header>
-          <div class="home-moods" aria-label="今日状态评分"><button v-for="value in 5" :key="value" :aria-pressed="mood === value" :aria-label="`今日状态 ${value} 分`" @click="setMood(value)">{{ value }}</button></div><p class="life-caption">1 分很低 · 5 分很好 · 再点一次清除</p>
+        <section v-if="selected <= currentDay && habits.length" class="today-checks">
+          <div class="rowhead">
+            <button @click="go('checkin')"><h3>习惯打卡</h3><span class="count">{{ habits.filter(item => item.log?.[selected]).length }} / {{ habits.length }}</span></button>
+            <button class="mini" @click="go('checkin')" aria-label="全部习惯"><ChevronRight :size="19" /></button>
+          </div>
+          <div class="habit-row">
+            <button v-for="(habit,index) in habits.slice(0,4)" :key="habit.id" :aria-pressed="!!habit.log?.[selected]" :class="{ hit: habit.log?.[selected] }" :data-color="index" :title="habit.title" @click="toggleHabit(habit)">
+              <span><component :is="habitIcons[index]" :size="23" /><i><Check :size="10" :stroke-width="4" /></i></span><small>{{ habit.title }}</small>
+            </button>
+          </div>
         </section>
-        <section v-else-if="key === 'pomo'" class="home-pomo life-panel">
+        <button v-if="!selectedToday" class="soft full" @click="selected = currentDay">回到今天</button>
+      </div>
+      <div v-else-if="key === 'goals' && training.visible" class="isle-ui">
+        <button class="workout hero" @click="openTraining">
+          <span><small>{{ training.heading }}</small><strong>{{ training.title }}</strong><small>{{ training.facts }}</small></span>
+          <em v-html="sticker('sport')"></em><i class="dark-arrow"><ArrowRight :size="20" /></i>
+        </button>
+      </div>
+      <div v-else-if="key === 'trend' && moodIndex >= 0 && selected <= currentDay" class="isle-ui">
+        <div class="moodbar">
+          <button @click="go('insight')"><h3>{{ selectedToday ? '此刻心情' : '当天心情' }}</h3></button>
+          <button v-for="level in 5" :key="level" :class="{ on: mood === level }" :aria-pressed="mood === level" :title="moods[level-1]" :aria-label="moods[level-1]" @click="setMood(level)" v-html="face(level)"></button>
+        </div>
+      </div>
+      <QuickCapture v-else-if="key === 'quick'" @navigate="go" />
+      <section v-else-if="key === 'pomo'" class="home-pomo life-panel">
           <header class="life-heading"><h3>专注一会儿</h3><span id="pomo-status">已暂停</span></header><div class="home-pomo-row"><strong id="pomo-time">{{ pad2(Math.floor(pomo.remain / 60)) }}:{{ pad2(pomo.remain % 60) }}</strong><button class="pomo-primary" id="pomo-toggle" @click="ensurePomodoroController()?.toggle()">开始</button><button class="pomo-reset" @click="ensurePomodoroController()?.stop()">重置</button></div>
         </section>
-        <section v-else-if="key === 'goals'" class="home-wide home-training">
-          <div class="home-training-summary life-panel"><div><h3>本周完成 {{ trainingCount }} 次训练</h3><p class="life-caption">{{ hasDraft ? '有一份未结束的训练，接着来。' : '准备好了，就从一次训练开始。' }}</p></div><button class="btn" @click="go('sport')">{{ hasDraft ? '继续训练' : '开始训练' }}</button></div>
-          <details><summary>训练明细与计划进度</summary><div v-html="trainingHTML" @click="event => event.target.closest('[data-open]') && go('sport')"></div></details>
-        </section>
-        <div v-else-if="key === 'daily'" id="daily-copy-slot" class="tile daily-card home-wide home-daily" v-html="copyHTML"></div>
-        <div v-else-if="key === 'report'" class="home-wide home-report" v-html="reportHTML"></div>
-      </template>
-    </div>
-    <CharacterWorld />
-    <div v-if="getData().__homeVersionVisible !== false" class="home-ver">猫咪生活报 · v{{ CONFIG.APP_VERSION }}</div>
+      <div v-else-if="key === 'daily'" id="daily-copy-slot" class="tile daily-card home-daily" v-html="copyHTML"></div>
+      <div v-else-if="key === 'report'" class="home-report" v-html="reportHTML"></div>
+    </template>
+    <details class="home-training" v-if="order.includes('goals')"><summary>训练明细与计划进度</summary><div v-html="trainingHTML" @click="event => event.target.closest('[data-open]') && go('sport')"></div></details>
+    <details class="weather-details"><summary>天气与插画</summary><WeatherMasthead @weather="weather = $event" /></details>
+    <div v-if="getData().__homeVersionVisible !== false" class="home-ver">猫屿 · Neko Isle · v{{ CONFIG.APP_VERSION }}</div>
   </div>
 </template>
-
-<style scoped>
-@media (min-width: 1180px) {
-  .home-weather-pair { grid-template-columns: minmax(0, 540px) minmax(0, 1fr); }
-  .home-weather-pair > :deep(.weather-masthead), .home-weather-pair > .home-daily { grid-column: auto; }
-  .home-weather-pair > .home-daily { margin: 0; min-width: 0; min-height: 234px; height: auto; overflow: visible; }
-}
-</style>

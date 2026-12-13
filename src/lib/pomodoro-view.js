@@ -155,10 +155,11 @@ function mount(options = {}) {
     show();
   }
 
-  function toggle() {
+  function toggle({ reveal = true } = {}) {
+    if (!state && !reveal) return writeState(createRunning("focus"));
     if (!state) return start("focus");
     writeState(state.status === "paused" ? resume(state) : pause(state));
-    show();
+    if (reveal) show();
   }
 
   function stop() {

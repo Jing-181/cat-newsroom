@@ -42,7 +42,7 @@ function submit() {
     Trace.track('quick_add_click', { module: kind.value });
     const { syncPending } = insertRecord(kind.value, record);
     text.value = '';
-    message.value = syncPending ? '已保存到本机，同步暂未发出，请稍后检查同步状态。' : `已存入${kind.value === 'note' ? '日记' : '事项'}。`;
+    message.value = syncPending ? '已保存到本机，同步暂未发出，请稍后检查同步状态。' : `已存入${kind.value === 'note' ? '随记' : '事项'}。`;
   } catch { message.value = '保存失败，输入已保留，请重试。'; }
 }
 function shortcut(event) {
@@ -55,15 +55,15 @@ onBeforeUnmount(() => { stash(); unsubscribe?.(); });
 <template>
   <section class="home-capture life-panel" aria-labelledby="capture-heading">
     <header class="life-heading"><h3 id="capture-heading">随手记</h3><div class="life-switch" aria-label="记录类型">
-      <button type="button" :aria-pressed="kind === 'note'" @click="kind = 'note'">记一笔</button>
+      <button type="button" :aria-pressed="kind === 'note'" @click="kind = 'note'">写随记</button>
       <button type="button" :aria-pressed="kind === 'todo'" @click="kind = 'todo'">加事项</button>
     </div></header>
     <form class="capture-composer" @submit.prevent="submit">
       <textarea v-model="text" class="shared-field" rows="2" :aria-label="kind === 'note' ? '随手记内容' : '事项内容'" :placeholder="kind === 'note' ? '今天有什么值得记下的小事？' : '记下一件要做的事…'" @compositionstart="composing = true" @compositionend="composing = false" @keydown="shortcut" />
-      <div class="capture-actions"><span class="capture-hint">⌘ / Ctrl + Enter 保存</span><button class="btn" type="submit" :disabled="!text.trim() || composing">{{ kind === 'note' ? '存入日记' : '加入事项' }}</button></div>
+      <div class="capture-actions"><span class="capture-hint">⌘ / Ctrl + Enter 保存</span><button class="btn" type="submit" :disabled="!text.trim() || composing">{{ kind === 'note' ? '存入随记' : '加入事项' }}</button></div>
     </form>
     <!-- 低频入口按需展开，把首页空间留给输入。 -->
-    <details class="capture-more"><summary>更多记录方式</summary><div class="capture-links"><button type="button" @click="openEditor('note', null)">写图文日记</button><button type="button" @click="emit('navigate', 'sport')">记录运动</button><button type="button" @click="openEditor('hot', null)">添加收藏</button><button type="button" @click="emit('navigate', 'timeline')">生活时间线 →</button></div></details>
+    <details class="capture-more"><summary>更多记录方式</summary><div class="capture-links"><button type="button" @click="openEditor('note', null)">写图文随记</button><button type="button" @click="emit('navigate', 'sport')">记录运动</button><button type="button" @click="openEditor('hot', null)">添加收藏</button><button type="button" @click="emit('navigate', 'timeline')">生活时间线 →</button></div></details>
     <p v-if="message" class="capture-message" role="status">{{ message }}</p>
   </section>
 </template>

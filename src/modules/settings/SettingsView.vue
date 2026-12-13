@@ -195,7 +195,7 @@ onMounted(() => {
       <div class="set-row">
         <div class="set-tx">
           <div class="set-name">首页显示版本信息</div>
-          <div class="set-desc">在首页底部显示「猫咪生活报 · v{{ CONFIG.APP_VERSION || '' }}」</div>
+          <div class="set-desc">在首页底部显示「猫屿 · Neko Isle · v{{ CONFIG.APP_VERSION || '' }}」</div>
         </div>
         <button type="button" class="switch" :class="{ on: versionVisible }" role="switch" :aria-checked="versionVisible" @click="toggleVersion">
           <span class="switch-track"><i></i></span>

@@ -160,6 +160,8 @@ export function quickRecord(key, base, values) {
     record.group = (values.group || "").trim().slice(0, 80);
     record.note = (values.note || "").trim();
     record.priority = values.priority || base.priority || "P1";
+    if (values.date !== undefined) record.date = values.date;
+    if (values.time !== undefined) record.time = values.time;
   }
   return record;
 }
@@ -172,7 +174,7 @@ function prefersTouchKeyboard() {
       && window.matchMedia("(any-pointer: coarse)").matches;
   } catch (_) { return false; }
 }
-function openQuickEditor(key, item) {
+function openQuickEditor(key, item, defaults = {}) {
   // Do not create competing editors/draft writers while an upload is in flight.
   if (activeQuickEditor) {
     if (activeQuickEditor.busy()) { Toast.show("照片正在上传，请稍候再切换编辑器"); return; }
@@ -184,7 +186,7 @@ function openQuickEditor(key, item) {
   const restored = !editing && readQuickDraft(key, owner);
   const d = { ...(item || restored || (key === "note"
     ? { id: Date.now(), content: "", date: isoToday() }
-    : { id: Date.now(), title: "", group: "", note: "", priority: "P1", done: false })) };
+    : { id: Date.now(), title: "", group: "", note: "", priority: "P1", done: false, date: defaults.date || "" })) };
   const groups = [...new Set((getData().todo || []).map(r => String(r.group || "").trim()).filter(Boolean))];
   const photos = key === "note" ? createNoteImageQueue(d) : null;
   const media = key === "note" ? `<div class="field quick-photo"><label>照片（最多 9 张）</label>
@@ -202,6 +204,7 @@ function openQuickEditor(key, item) {
   const fields = key === "note"
     ? `<div class="field"><label for="q-content">内容</label><textarea id="q-content" placeholder="此刻想记下什么？">${esc(d.content || "")}</textarea></div>${media}`
     : `<div class="field"><label for="q-title">任务</label><input id="q-title" value="${attr(d.title || "")}" placeholder="要做什么？"></div>
+       <div class="task-schedule"><div class="field"><label for="q-date">日期（可选）</label><input type="date" id="q-date" value="${attr(d.date || "")}"></div><div class="field"><label for="q-time">时间（可选）</label><input type="time" id="q-time" value="${attr(d.time || "")}"></div></div>
        <div class="field"><label for="q-group">版本 / 分组（可选）</label><input id="q-group" list="q-groups" value="${attr(d.group || "")}" placeholder="输入或选择已有分组"><datalist id="q-groups">${groups.map(g => `<option value="${attr(g)}"></option>`).join("")}</datalist></div>
        <details class="modal-fold"><summary>备注、照片与更多选项</summary><div class="form-fold-body"><div class="field"><label for="q-note">备注（可选）</label><textarea id="q-note">${esc(d.note || "")}</textarea></div>${media}
        <div class="field"><label for="q-priority">优先级</label><select id="q-priority">${(m.priorities || []).map(p => `<option value="${attr(p.key)}" ${p.key === d.priority ? "selected" : ""}>${esc(p.label)}</option>`).join("")}</select></div></div></details>`;
@@ -213,7 +216,7 @@ function openQuickEditor(key, item) {
   document.body.appendChild(overlay);
   const el = id => overlay.querySelector(`#q-${id}`);
   const values = () => {
-    const result = Object.fromEntries(["title", "group", "note", "priority", "content", "image"].map(k => [k, el(k)?.value]));
+    const result = Object.fromEntries(["title", "group", "date", "time", "note", "priority", "content", "image"].map(k => [k, el(k)?.value]));
     if (photos) { result.images = photos.urls(); result.image_thumbs = photos.thumbs(); result.image = result.images[0] || ""; }
     return result;
   };
@@ -452,8 +455,8 @@ function openQuickEditor(key, item) {
 }
 
 /* ---------- EDITOR MODAL (per type) ---------- */
-export function openEditor(key, item) {
-  if (key === "note" || key === "todo") return openQuickEditor(key, item);
+export function openEditor(key, item, defaults) {
+  if (key === "note" || key === "todo") return openQuickEditor(key, item, defaults);
   const m = modOf(key); const editing = !!item; const d = item || newItem(m);
   let fields = "";
   if (m.type === "todo") {

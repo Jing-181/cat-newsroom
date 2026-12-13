@@ -1,6 +1,14 @@
 # 猫咪生活报设计系统
 
-> 视觉基准：复古报刊 × 个人生活 × 温暖 × 克制 × 一点猫咪趣味。规范描述规则，`design-demo.html` 展示实际效果。
+## 猫屿 · Neko Isle
+
+从 2.28.0 起，主站使用 `src/components/IsleShell.vue`。桌面左侧保留岛景，右侧是可放大的独立滚动面板。900px 及以下改为上下布局，底栏优先展示小岛、事项、运动、随记和回顾，其余空间收入「全部」。
+
+`css/isle.css` 定义昼夜两套颜色。`--pane` 用于面板，`--ink` 和 `--muted` 区分正文与说明，`--fill` 和 `--line` 用于控件与分隔，`--teal` 和 `--aqua` 用于操作与进度。`css/isle-modules.css` 将既有共享组件变量映射到这套颜色。导航插画、心情与随记封面来自 `src/lib/isle-art.js`。
+
+用 `npm run dev:local` 打开 `/#/home`、`/#/sport` 和 `/#/settings` 检查实际界面。在设置里切换夜晚、地标和动画。设备外观偏好单独存于 `cat-newsroom-isle-v1`，记录及训练草稿沿用原有存储。场景回退与资源释放见 `motion-system.md`。
+
+以下为早期报刊主题与共享组件的基准，`design-demo.html` 保留了原始样例。
 
 ## 使用规则
 

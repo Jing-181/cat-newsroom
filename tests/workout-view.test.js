@@ -121,7 +121,7 @@ test("训练计划卡使用计划的统一休息提示",  () => {
   assert.doesNotMatch(html, /休息 \d+s/);
 });
 
-test("动作进展默认收起：训练页与历史页都改用折叠块", () => {
+test("训练编辑器收起进展，训练场在切到进展页签时直接展示", () => {
   const view = loadView();
   const history = [workout.createSession("chest", new Date(2026, 8, 10))];
   workout.addExercise(history[0], "dumbbell_bench_press");
@@ -139,10 +139,11 @@ test("动作进展默认收起：训练页与历史页都改用折叠块", () =>
   assert.match(editor, /动作进展/);
   assert.match(editor, /data-exercise-trend="dumbbell_bench_press"/);
   assert.match(editor, /哑铃卧推/);
-  // 历史页同样折叠，且没有常驻展开状态。
   const idle = view.idleHtml("chest", history);
-  assert.match(idle, /<details class="workout-fold">/);
-  assert.doesNotMatch(idle, /<details class="workout-fold" open/);
+  assert.match(idle, /data-training-panel="progress" hidden/);
+  const progress = view.idleHtml('chest', history, { tab: 'progress' });
+  assert.match(progress, /data-training-panel="progress"\s*><details class="workout-fold" open/);
+  assert.match(progress, /data-exercise-trend="dumbbell_bench_press"/);
 });
 
 test("上次表现：卡片级只给日期与组数，每组明细贴到对应的组行上", () => {
@@ -343,20 +344,28 @@ test("空闲页给出上次这一练与补记入口", () => {
   workout.addExercise(last, "dumbbell_bench_press");
   last.exercises[0].sets = [{ weight_kg: 20, reps: 10 }];
   const html = view.idleHtml("chest", [last]);
-  // 上次这一练并进了开始卡：日期与动作/组数在事实行，末组落在账本行上
-  assert.match(html, /class="workout-start-card"/);
-  assert.match(html, /今天 · 胸日/);
+  assert.match(html, /class="training-board hero"/);
+  assert.match(html, /今日训练\s*\/\s*胸日/);
+  assert.match(html, /上次 1 个动作\s+1 组/);
+  assert.match(html, /data-atlas-id="dumbbell_bench_press"/);
   assert.match(html, /id="workout-plan-view"/);
   assert.match(html, /aria-label="训练日"/);
   assert.match(html, /data-repeat-last/);
   assert.match(html, /2026-10-13/);
   assert.match(html, /哑铃卧推<\/b> 20×10/);
-  // 补记入口不单独提供：想补哪一天，开始训练后在结束区改日期
-  assert.doesNotMatch(html, /workout-backfill/);
+  assert.match(html, /data-backfill/);
   // 没有记录时不给上次事实，也不给「照上次练」，不编造安排
   const empty = view.idleHtml("chest", []);
-  assert.doesNotMatch(empty, /class="start-repeat"/);
+  assert.doesNotMatch(empty, /data-repeat-last|data-plan-day/);
+  assert.match(empty, /可选动作/);
   assert.match(empty, /这个训练日还没有记录/);
+  const planDay = { day_index: 2, exercises: [{ exercise_id: 'barbell_bench_press', sets: 4 }] };
+  const scheduled = view.idleHtml('chest', [last], { planDay });
+  assert.match(scheduled, /data-plan-day="2"/);
+  assert.match(scheduled, /data-atlas-id="barbell_bench_press"/);
+  assert.match(scheduled, /1 个动作\s+4 组/);
+  assert.match(scheduled, /data-repeat-last/);
+  assert.match(scheduled, /id="workout-start"/);
 });
 
 test("历史卡与详情显示状态词", () => {

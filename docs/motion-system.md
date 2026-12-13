@@ -91,8 +91,8 @@
 不进这套的：
 
 - hover、focus、弹窗淡入、列表入场这类界面反馈 → 继续用 CSS transition 和 `--dur-fast` / `--dur-base` / `--ease-out`。
-- 全屏氛围（树影、纸纹）→ 走 canvas，`player.js` 可以复用，但它有自己的采样逻辑。
-  树影现状：`src/lib/leaf-shade.js` 按环境分三档。桌面 + 安全上下文 + WebGPU 可用时走
+- 全屏氛围由猫屿场景承担。旧纸张主题的树影实现仍可单独测试，应用启动时不再挂载。
+  `src/lib/leaf-shade.js` 按环境分三档。桌面 + 安全上下文 + WebGPU 可用时走
   `leaf-shade-webgpu.js` 的 WGSL 片元着色器（1/4 分辨率、12fps、优先低功耗适配器）；
   手机局域网 http 不是安全上下文，与桌面无 WebGPU 时一并回落 2D 精灵图（手机 1/5 分辨率、10fps）；
   系统开了减少动态效果只画一帧。两条动态路径都用 `setTimeout` 而非 rAF，
@@ -101,25 +101,13 @@
 
 判断标准：**它有没有「姿势」这个概念**。有，进这套；没有，留在 CSS 里。
 
-## 页面转场（不进动作系统）
+## 猫屿场景与页面切换
 
-模块切换用浏览器原生的 View Transitions API，没有自研状态机、GPU 设备和额外监听。
-入口只有 `src/App.vue` 的 `go()`，样式在 `src/styles.css` 的模块切换段。
+`IsleShell.vue` 保留岛景和工具栏。路由切换只替换 `view-swap` 中的业务页，并把面板滚回顶部。训练中的计时和动作图解仍由训练控制器管理，离开时随页面销毁。
 
-默认交叉淡出让 `::view-transition-old/new(root)` 两层同时半透明，中间帧会透出纸底发白。
-按 MDN「圆形揭示」示例的官方做法，CSS 里把 `::view-transition-image-pair(root)` 的
-`isolation` 设回 `auto`，并关掉 old/new 的默认 `animation` 与 `mix-blend-mode`：
-旧帧保持不透明垫在下面，`go()` 在 `transition.ready` 之后用 WAAPI 对
-`::view-transition-new(root)` 做 `clip-path` 圆形揭示，新帧从点击处整块盖上去。
+`IsleScene.vue` 异步加载 `src/isle/island.js`。Three.js 用 WebGL 2 渲染岛景，地标是独立的可聚焦按钮。上下文丢失、环境不支持或脚本加载失败时，画布改用 `src/assets/island.webp`。页面隐藏或画布离开可视区时跳过绘制。卸载时取消帧回调、断开观察器并释放渲染资源。
 
-生命周期全部交给 `ViewTransition` 本身：`updateCallbackDone` 等 DOM 换完、`ready` 挂动画、
-`finished` 之后才复位滚动；页面隐藏时浏览器自动 skip；连续点击时浏览器 skip 前一个转场，
-而 `swap()` 读的是最新的 `pendingKey`，最终状态落在最后一次点击。减少动态效果或浏览器
-不支持 API 时直接换页，不建任何动画。没有 GPU 设备、canvas、定时器或全局监听需要清理。
-
-交互级反馈（按钮、弹窗、Tab、区域展开）继续用 Vue 的 `<Transition>` / `<TransitionGroup>`
-与 CSS transition，不在这一层。氛围层（树影、纸纹）仍走 canvas 与 `leaf-shade-*.js`。
-局部交互尚未逐一接入，等这个转场稳定后再加。
+系统设置「减少动态效果」或居民关闭「小岛动画」时，停止环境循环动画，保留路由、昼夜、花园和视角更新。训练小人的姿势与动作继续由 `src/lib/motion/` 驱动。
 
 ## 已知限制
 

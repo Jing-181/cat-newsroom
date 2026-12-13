@@ -136,14 +136,17 @@ test("首页与洞察接入训练周复盘槽，共享层含编辑/复盘/番茄
   assert.match(read("src/lib/pomodoro.js"), /export function ensurePomodoroController/);
 });
 
-test("响应式外壳：样式入口引入 responsive.css，App 含移动顶栏/底部导航/抽屉", () => {
+test("响应式外壳保留通用布局、移动导航、快捷菜单和同步入口", () => {
   const styles = read("src/styles.css");
   assert.match(styles, /@import "\.\/responsive\.css";/);
   const app = read("src/App.vue");
-  assert.match(app, /class="m-topbar"/);
-  assert.match(app, /class="m-tabs"/);
-  assert.match(app, /class="m-scrim"/);
-  assert.match(app, /'m-open'/); // 侧栏抽屉开合
+  assert.match(styles, /@import "\.\.\/css\/isle\.css";/);
+  assert.match(app, /<IsleShell :page="view"/);
+  assert.match(app, /id="sync-indicator"/);
+  const shell = read('src/components/IsleShell.vue');
+  assert.match(shell, /class="headbar"/);
+  assert.match(shell, /<nav class="dock"/);
+  assert.match(shell, /<IsleMenu/);
   assert.doesNotMatch(app, /deviceSwitcherRef|mountSwitcher/); // 设备切换已废弃
   const sync = read("supabase-sync.js");
   assert.match(sync, /querySelectorAll\("#sync-indicator"\)/); // 顶栏与侧栏同步指示器一并更新

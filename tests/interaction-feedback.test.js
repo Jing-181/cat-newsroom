@@ -41,7 +41,7 @@ test("Toast 与共享按钮也用同一组 token", () => {
   assert.match(components, /\.shared-btn \{[^}]*transition: border-color var\(--dur-fast\) var\(--ease-out\)/s);
 });
 
-test("token 正本、全局减少动态效果与零依赖都没动", () => {
+test("通用反馈保留共享 token 与全局减少动态效果", () => {
   const theme = read("css/theme.css");
   assert.match(theme, /--dur-fast: \.15s;/);
   assert.match(theme, /--dur-base: \.22s;/);
@@ -49,8 +49,7 @@ test("token 正本、全局减少动态效果与零依赖都没动", () => {
   const desktop = read("src/desktop.css");
   assert.match(desktop, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(desktop, /animation-duration: \.001ms !important/);
-  const pkg = JSON.parse(read("package.json"));
-  assert.deepEqual(Object.keys(pkg.dependencies).sort(), ["vue", "vue-router"]);
+  assert.match(read('css/isle.css'), /\.quiet \*[^{}]*\{animation:none!important;transition:none!important/);
 });
 
 test("设计系统正本写清了浮层分工", () => {

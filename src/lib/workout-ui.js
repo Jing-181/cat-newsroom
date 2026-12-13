@@ -69,6 +69,13 @@ function hasDraft() {
   return !!readJson(DRAFT_KEY);
 }
 
+function trainingSelection() {
+  const draft = readJson(DRAFT_KEY);
+  const selected = draft?.training_day || localStorage.getItem(DAY_KEY);
+  const day = WorkoutCatalog.trainingDays.find(item => item.id === selected) || WorkoutCatalog.trainingDays[0];
+  return { day: day.id, draft };
+}
+
 function mount(container, options) {
   if (!container || !Workout || !WorkoutCatalog || !WorkoutView) return null;
   const records = options.records || [];
@@ -80,7 +87,9 @@ function mount(container, options) {
     pendingDraft = session;
     session = null;
   }
-  let selectedDay = localStorage.getItem(DAY_KEY) || "chest";
+  let selectedDay = trainingSelection().day;
+  let trainingTab = 'plan';
+  let closeMenu = null;
   // 用户手动展开的组：key 为动作实例 id，值为组索引；-1 表示整组收起。
   // 没点过时自动展开"第一个没录的组"。展开状态只由用户点击改变，不做自动收起。
   let openSets = {};
@@ -1343,18 +1352,39 @@ function mount(container, options) {
   }
 
   function wire() {
+    container.querySelector('[data-isle-expand]')?.addEventListener('click', options.onExpand);
+    container.querySelector('[data-isle-home]')?.addEventListener('click', options.onHome);
+    container.querySelectorAll('[data-atlas-id]').forEach(button => button.addEventListener('click', () => options.onOpenAtlas?.(button.dataset.atlasId)));
+    const tabs = container.querySelectorAll('[data-training-tab]');
+    tabs.forEach(button => button.addEventListener('click', () => {
+      trainingTab = button.dataset.trainingTab;
+      for (const entry of tabs) {
+        const active = trainingTab === entry.dataset.trainingTab;
+        entry.classList.toggle('chosen', active);
+        entry.setAttribute('aria-pressed', String(active));
+      }
+      for (const panel of container.querySelectorAll('[data-training-panel]')) panel.hidden = panel.dataset.trainingPanel !== trainingTab;
+    }));
     // 所有训练状态共用图鉴入口，草稿由原有逻辑保留。
     container.querySelector("[data-open-atlas]")?.addEventListener("click", () => options.onOpenAtlas?.());
     container.querySelector("#workout-plan-menu")?.addEventListener("click", event => {
       const actions = container.querySelector(".workout-plan-actions");
       if (!actions) return;
-      actions.hidden = !actions.hidden;
-      event.currentTarget.setAttribute("aria-expanded", String(!actions.hidden));
-      event.stopPropagation();
-      if (!actions.hidden) {
-        const close = ev => { if (!actions.contains(ev.target)) { actions.hidden = true; document.removeEventListener("click", close); } };
-        setTimeout(() => document.addEventListener("click", close), 0);
-      }
+      if (closeMenu) return closeMenu();
+      const toggle = event.currentTarget;
+      actions.hidden = false;
+      toggle.setAttribute('aria-expanded', 'true');
+      closeMenu = click => {
+        if (click?.type === 'click' && toggle.contains(click.target)) return;
+        if (click?.type === 'keydown' && click.key !== 'Escape') return;
+        actions.hidden = true;
+        toggle.setAttribute('aria-expanded', 'false');
+        document.removeEventListener('click', closeMenu);
+        document.removeEventListener('keydown', closeMenu);
+        closeMenu = null;
+      };
+      document.addEventListener('click', closeMenu);
+      document.addEventListener('keydown', closeMenu);
     });
     container.querySelector("#workout-plan-view")?.addEventListener("click", () => {
       const plan = loadPlan();
@@ -1378,10 +1408,13 @@ function mount(container, options) {
       const plan = WorkoutPlan.generatePlan({ preferences, records });
       if (!WorkoutPlan.save(plan)) return AppDialog.alert('计划保存失败，旧计划与进度未清理，请重试。', { title: '未保存' });
       WorkoutPlan.clearProgress();
+      trainingTab = 'plan';
+      render();
       openDialog(WorkoutView.planViewHtml(plan));
     });
     container.querySelectorAll("[data-day]").forEach(button => button.addEventListener("click", () => {
       selectedDay = button.dataset.day;
+      trainingTab = 'plan';
       localStorage.setItem(DAY_KEY, selectedDay);
       if (session) {
         session.training_day = selectedDay;
@@ -1403,8 +1436,6 @@ function mount(container, options) {
       window.scrollTo(0, 0);
     };
     container.querySelector("#workout-start")?.addEventListener("click", event => beginBlankSession(event.currentTarget));
-    // 首屏右下角那颗圆按钮：不用回顶部挑训练日，直接开练
-    container.querySelector("[data-quick-start]")?.addEventListener("click", event => beginBlankSession(event.currentTarget));
     container.querySelector("[data-repeat-last]")?.addEventListener("click", event => {
       const last = Workout.lastSessionForDay(records, selectedDay);
       if (last) startFromLastSession(last, event.currentTarget);
@@ -1427,6 +1458,8 @@ function mount(container, options) {
 
   function render() {
     if (destroyed) return;
+    closeMenu?.();
+    const wasFocused = !!container.querySelector('.workout-focus');
     gestureCleanup?.();
     gestureCleanup = null;
     if (session && !session._free_training) selectedDay = session.training_day;
@@ -1452,7 +1485,11 @@ function mount(container, options) {
     cleanupDialog?.(); // DOM 替换不会保证派发原生 close 事件
     container.innerHTML = session
       ? WorkoutView.editorHtml(session, selectedDay, records, uiState)
-      : WorkoutView.idleHtml(selectedDay, records);
+      : WorkoutView.idleHtml(selectedDay, records, {
+          planDay: recommendationPlanDay({ training_day: selectedDay }, loadPlan(), WorkoutPlan.loadProgress()),
+          tab: trainingTab,
+        });
+    if (wasFocused !== !!container.querySelector('.workout-focus')) options.onChangeMode?.();
     wire();
     startFocusExtras();
     if (heights.size) {
@@ -1591,19 +1628,26 @@ function mount(container, options) {
   // 离开训练页时停掉秒表与图解：这两个活物绑在 DOM 上，节点被卸载后定时器还在每秒空跑。
   function destroy() {
     cleanupDialog?.();
+    closeMenu?.();
     destroyed = true;
     gestureCleanup?.();
     gestureCleanup = null;
     clearTimeout(flashTimer);
     stopFocusExtras();
   }
-  return { render, getSession:() => session, destroy };
+  function showRecord(id) {
+    if (session || pendingDraft) return Toast.show('请先结束当前训练，再查看历史记录');
+    const record = findRecord(id);
+    if (record) openDialog(WorkoutView.detailHtml(record));
+    else Toast.show('找不到这条训练记录');
+  }
+  return { render, getSession:() => session, showRecord, destroy };
 }
 
 const WorkoutUI = {
-  DRAFT_KEY, DAY_KEY, mount, hasDraft
+  DRAFT_KEY, DAY_KEY, mount, hasDraft, trainingSelection
 };
 export default WorkoutUI;
 export {
-  DRAFT_KEY, DAY_KEY, mount, hasDraft
+  DRAFT_KEY, DAY_KEY, mount, hasDraft, trainingSelection
 };

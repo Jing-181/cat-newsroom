@@ -1,5 +1,6 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, watchEffect, onMounted, onBeforeUnmount } from 'vue';
+const emit = defineEmits(['weather']);
 import { DEFAULT_LOCATION, fetchWeather, localDateKey, selectedWeatherCharacter, nextWeatherCharacter, WEATHER_CHARACTER_KEY, MOCK_SCENES, parseWeatherMock, weatherPreview, coarseLocation, reverseLocation } from '../lib/weather.js';
 import candidates from '../assets/weather-pilot/candidates.json';
 const mock = ref(import.meta.env.DEV ? parseWeatherMock(new URLSearchParams(window.location.search)) : null);
@@ -46,6 +47,7 @@ const dateKey = computed(() => localDateKey(now.value, timezone.value));
 const dateLabel = computed(() => new Intl.DateTimeFormat('zh-CN', { timeZone: timezone.value, month: 'long', day: 'numeric', weekday: 'long' }).format(now.value));
 const freshWeather = computed(() => mock.value ? { scene: mock.value.scene, text: MOCK_SCENES[mock.value.scene], temperature: mock.value.temperature, wind: 0, time: now.value.getTime() } : weather.value && Math.abs(now.value.getTime() - weather.value.time) <= 90 * 60 * 1000 ? weather.value : null);
 const requestedPreview = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('weatherPreview') : '';
+watchEffect(() => emit('weather', freshWeather.value ? `${freshWeather.value.text}　${freshWeather.value.temperature}°` : ''));
 const preview = ref(weatherPreview(requestedPreview));
 const selection = ref(null);
 try { if (!mock.value) selection.value = JSON.parse(localStorage.getItem(WEATHER_CHARACTER_KEY)); } catch { /* Private mode still allows an in-memory choice. */ }

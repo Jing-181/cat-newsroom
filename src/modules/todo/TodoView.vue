@@ -6,6 +6,8 @@ import { taskGroups, createTask, matchesTask, groupName, readTaskGroupOrder, sav
 import { createTaskGroupDrag } from "../../lib/task-group-drag.js";
 import Toast from "../../lib/toast.js";
 import AppDialog from "../../lib/app-dialog.js";
+import { taskDate } from '../../lib/life-feed.js';
+import { today } from '../../lib/utils.js';
 
 const revision = ref(0);
 const root = ref(null);
@@ -13,6 +15,8 @@ const dragging = ref(null);
 const orderMessage = ref("");
 let drag;
 const query = ref("");
+const filter = ref('全部');
+const filtered = computed(() => !!query.value.trim() || filter.value !== '全部');
 const drafts = ref(Object.create(null));
 const currentOwner = () => window.getCurrentUser?.()?.id || null;
 let draftOwner = currentOwner();
@@ -40,7 +44,19 @@ const folded = ref(new Set());
 const composing = ref(false);
 // store 数组非响应式；返回新快照，避免 Vue 以同一引用跳过分组重算。
 const records = computed(() => { revision.value; return [...(getData().todo || [])]; });
-const groups = computed(() => taskGroups(records.value, extras.value, savedOrder.value).map(g => ({ ...g, items: g.items.filter(x => matchesTask(x, query.value)) })).filter(g => !query.value.trim() || g.items.length));
+const groups = computed(() => {
+  const date = today();
+  return taskGroups(records.value, extras.value, savedOrder.value).map(group => ({
+    ...group,
+    items: group.items.filter(item => {
+      if (!matchesTask(item, query.value)) return false;
+      if (filter.value === '今天') return taskDate(item, date) === date;
+      if (filter.value === '待办') return !item.done;
+      if (filter.value === '已完成') return item.done;
+      return true;
+    }),
+  })).filter(group => !filtered.value || group.items.length);
+});
 let unsubscribe;
 onMounted(() => {
   drag = createTaskGroupDrag({ host: window,
@@ -51,7 +67,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => { unsubscribe?.(); drag?.destroy(); });
 function reorder(name, target) {
-  if (!checkOwner() || query.value.trim()) return;
+  if (!checkOwner() || filtered.value) return;
   const names = taskGroups(records.value, extras.value, savedOrder.value).map(g => g.name);
   const next = moveTaskGroup(names, name, target);
   if (next.every((value, index) => value === names[index])) return;
@@ -88,6 +104,7 @@ async function addGroup() {
   folded.value.delete(name);
   newGroup.value = "";
   query.value = "";
+  filter.value = '全部';
   groupFormOpen.value = false;
   await nextTick();
   // 创建后直接聚焦新组的事项输入框。
@@ -145,7 +162,7 @@ function toggle(item) {
   <section ref="root" class="tasks-view page-shell">
     <header class="page-header"><div><p class="page-eyebrow">Things to do</p><h2>事项</h2><p>按版本安排，随手记下要做的事。</p></div></header>
     <div class="tasks-tools page-toolbar">
-      <input v-model="query" class="shared-field" type="search" placeholder="搜索事项或版本…" aria-label="搜索事项或版本">
+      <input v-model="query" class="shared-field" type="search" placeholder="搜索事项或分组…" aria-label="搜索事项或分组">
       <button ref="groupToggle" type="button" class="btn ghost task-group-create" :aria-expanded="groupFormOpen" aria-controls="task-group-create-form" @click="toggleGroupForm">{{ groupFormOpen ? '收起' : '＋ 分组' }}</button>
       <form id="task-group-create-form" class="task-add task-group-form" :class="{ 'is-open': groupFormOpen }" @submit.prevent="addGroup" @keydown.esc="groupFormOpen = false; groupToggle?.focus()">
         <input ref="groupInput" v-model="newGroup" @compositionstart="groupComposing = true" @compositionend="groupComposing = false" class="shared-field" maxlength="80" placeholder="版本或分组名称" aria-label="新分组名称">
@@ -153,45 +170,55 @@ function toggle(item) {
       </form>
     </div>
     <p v-if="extras.some(name => !records.some(item => groupName(item.group) === name))" class="sub">新分组添加第一条事项后保存。</p>
-    <details class="task-sort-guide"><summary>排序说明</summary><p id="task-group-sort-help" class="task-sort-help">拖动手柄排序；键盘聚焦手柄后按上下方向键。顺序仅保存在当前设备的当前账号，不跨设备同步；搜索时暂停排序。</p></details>
+    <div class="isle-ui"><div class="tabs" role="group" aria-label="筛选事项">
+      <button v-for="option in ['全部','今天','待办','已完成']" :key="option" :aria-pressed="option === filter" :class="{ chosen: option === filter }" @click="filter = option">{{ option }}</button>
+    </div></div>
     <span class="task-sort-status" role="status" aria-live="polite">{{ orderMessage }}</span>
     <section v-for="group in groups" :key="group.name" class="task-group" :data-task-group="group.name" :class="{ 'is-dragging': dragging?.name === group.name, 'is-drop-target': dragging?.target === group.name && dragging?.name !== group.name }">
       <header class="task-group-head">
-        <button type="button" class="task-drag-handle" :disabled="!!query.trim() || groups.length < 2" :aria-label="`排序 ${group.name || '零散事项'}`" aria-describedby="task-group-sort-help" @pointerdown="drag?.start($event, group.name)" @lostpointercapture="drag?.cancel()" @keydown="orderKey($event, group.name)"><span aria-hidden="true">⠿</span></button>
+        <button type="button" class="task-drag-handle" :disabled="filtered || groups.length < 2" :aria-label="`排序 ${group.name || '零散事项'}`" aria-describedby="task-group-sort-help" @pointerdown="drag?.start($event, group.name)" @lostpointercapture="drag?.cancel()" @keydown="orderKey($event, group.name)"><span aria-hidden="true">⠿</span></button>
         <button class="task-group-toggle" :aria-expanded="!folded.has(group.name)" @click="toggleGroup(group.name)">
           <span aria-hidden="true">{{ folded.has(group.name) ? '▸' : '▾' }}</span>
           {{ group.name || '零散事项' }}
-          <small>{{ group.items.filter(x => !x.done).length }} 项未完成</small>
+          <small v-if="filter === '已完成'">{{ group.items.length }} 项已完成</small>
+          <small v-else>{{ group.items.filter(x => !x.done).length }} 项未完成</small>
         </button>
         <details v-if="group.items.length" class="task-menu"><summary aria-label="分组操作">···</summary><div><button @click="toggleGroup(group.name)">{{ folded.has(group.name) ? '展开整组' : '收起整组' }}</button><button class="danger" @click="deleteGroup(group.name)">删除整组</button></div></details>
       </header>
       <div v-show="!folded.has(group.name)">
         <div v-for="item in group.items.filter(x => !x.done)" :key="item.id" class="task-line">
           <label class="task-check"><input type="checkbox" :checked="item.done" :aria-label="`完成 ${item.title}`" @change="toggle(item)"><span aria-hidden="true"><svg viewBox="0 0 20 20"><path d="m5 10 3.2 3.2L15 6.5" /></svg></span></label>
-          <button class="task-body" @click="openEditor('todo', item)"><span>{{ item.title }}</span><small v-if="item.note">{{ item.note }}</small><small v-if="item.image">含图片</small></button>
+          <button class="task-body" @click="openEditor('todo', item)"><span>{{ item.title }}</span><time v-if="item.date || item.time">{{ item.date }} {{ item.time }}</time><small v-if="item.note">{{ item.note }}</small><small v-if="item.image">含图片</small></button>
           <details class="task-menu"><summary aria-label="更多操作">···</summary><div><button @click="openEditor('todo', item)">编辑 / 移到分组</button><button class="danger" @click="confirmDelete('todo', item.id)">删除</button></div></details>
         </div>
-        <form class="task-add task-inline-add" @submit.prevent="add(group.name)">
+        <form v-if="filter !== '已完成'" class="task-add task-inline-add" @submit.prevent="add(group.name)">
           <input v-model="drafts[group.name]" class="shared-field" placeholder="添加事项…" :aria-label="`添加到${group.name || '零散事项'}`" enterkeyhint="done" @compositionstart="composing = true" @compositionend="composing = false">
           <button class="btn ghost" :disabled="!drafts[group.name]?.trim()">添加</button>
         </form>
-        <details v-if="group.items.some(x => x.done)" class="task-done">
+        <details v-if="group.items.some(x => x.done)" class="task-done" :open="filter === '已完成'">
           <summary>已完成 {{ group.items.filter(x => x.done).length }} 项</summary>
           <div v-for="item in group.items.filter(x => x.done)" :key="item.id" class="task-line">
             <label class="task-check"><input type="checkbox" checked :aria-label="`恢复 ${item.title}`" @change="toggle(item)"><span aria-hidden="true"><svg viewBox="0 0 20 20"><path d="m5 10 3.2 3.2L15 6.5" /></svg></span></label>
-            <button class="task-body" @click="openEditor('todo', item)">{{ item.title }}</button>
+            <button class="task-body" @click="openEditor('todo', item)">{{ item.title }}<time v-if="item.date || item.time">{{ item.date }} {{ item.time }}</time></button>
             <details class="task-menu"><summary aria-label="更多操作">···</summary><div><button @click="openEditor('todo', item)">编辑 / 移到分组</button><button class="danger" @click="confirmDelete('todo', item.id)">删除</button></div></details>
           </div>
         </details>
       </div>
     </section>
-    <p v-if="!groups.length" class="sub">没有匹配的事项，试试其他关键词。</p>
+    <p v-if="!groups.length" class="sub">没有符合条件的事项。</p>
+    <details class="task-sort-guide"><summary>排序说明</summary><p id="task-group-sort-help" class="task-sort-help">拖动手柄排序，或聚焦后按上下方向键。顺序保存在当前设备的当前账号中。搜索和筛选时暂停排序。</p></details>
   </section>
 </template>
 
 <style scoped>
 .tasks-view { min-width: 0; }
-.task-group-create { display: none; }
+.tasks-view .tasks-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.tasks-view .task-group-create { display: inline-flex; background: var(--faint); color: var(--teal); border: none; }
+.tasks-view .task-group-form { display: none; grid-column: 1 / -1; }
+.tasks-view .task-group-form.is-open { display: flex; }
+.task-body time { display: block; color: var(--teal); font-size: 12px; font-weight: 600; }
+.tasks-view .task-check > span { border-radius: 50%; width: 23px; height: 23px; border-width: 2px; }
+.tasks-view .task-group-head { padding-block: 8px; background: var(--fill); border-radius: var(--radius-card) var(--radius-card) 0 0; }
 .task-sort-guide { margin: -8px 0 12px; color: var(--text-secondary); font: 12px/1.5 var(--font-sans); }
 .task-sort-guide summary { cursor: pointer; width: fit-content; padding: 10px 4px; border-radius: var(--radius-control); }
 .tasks-view :is(button, summary):active { background: var(--surface-nested); }

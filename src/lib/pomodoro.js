@@ -2,8 +2,9 @@
 import { getData, bump, saveMetaField } from "./store.js";
 import { pad2 } from "./utils.js";
 import Pomodoro from "./pomodoro-view.js";
+import { reactive } from "vue";
 
-export const pomo = { running: false, remain: 25 * 60, total: 25 * 60 };
+export const pomo = reactive({ running: false, remain: 25 * 60, total: 25 * 60 });
 
 let controller = null;
 

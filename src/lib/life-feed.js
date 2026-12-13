@@ -1,7 +1,21 @@
 // 生活时间线只读聚合已有记录；记录日期无效时明确归入未注明日期。
 import Workout from './workout.js';
 import { isDemoRecord } from './demo-data.js';
-import { weekDates } from './utils.js';
+import { weekDates, localDateKey, today } from './utils.js';
+
+export function taskDate(item, currentDay = today()) {
+  if (recordDate(item.date)) return item.date;
+  if (!item.done) return currentDay;
+  if (!item.updated_at) return null;
+  const finished = new Date(item.updated_at);
+  return Number.isFinite(finished.getTime()) ? localDateKey(finished) : null;
+}
+
+export function dailyTasks(records, date, currentDay = today()) {
+  return (records || []).filter(item => !item.deleted_at && taskDate(item, currentDay) === date)
+    .sort((left, right) => Number(!!left.done) - Number(!!right.done) || Number(!!right.pinned) - Number(!!left.pinned)
+      || (left.time || '24:00').localeCompare(right.time || '24:00'));
+}
 
 export function recordDate(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
@@ -20,7 +34,7 @@ export function pendingTasks(records, limit = 5) {
 }
 
 export function lifeFeed(data, { module = 'all', includeDemo = false } = {}) {
-  const labels = { note: '日记', hot: '收藏', sport: '训练' };
+  const labels = { note: '随记', hot: '收藏', sport: '训练' };
   return Object.keys(labels).flatMap(key => {
     if (module !== 'all' && key !== module) return [];
     return (data[key] || []).filter(record => !record.deleted_at && (key !== 'sport' || (Workout.isSession(record) && record.status === 'completed')))

@@ -9,14 +9,14 @@ const home = fs.readFileSync(path.join(root, 'src/modules/home/HomeView.vue'), '
 const app = fs.readFileSync(path.join(root, 'src/App.vue'), 'utf8');
 const layout = import(pathToFileURL(path.join(root, 'src/lib/home-layout.js')).href);
 
-test('primary navigation excludes money and collapses only habits and reading', async () => {
-  const { isPrimaryModule, COLLAPSED_MODULE_KEYS } = await layout;
-  assert.deepEqual(COLLAPSED_MODULE_KEYS, ['checkin', 'read']);
-  for (const key of ['checkin', 'read', 'money']) assert.equal(isPrimaryModule(key), false);
-  for (const key of ['todo', 'note', 'sport', 'hot']) assert.equal(isPrimaryModule(key), true);
-  assert.match(app, /v-for="m in primaryModules"/);
-  assert.match(app, /<details>\s*<summary class="navi">更多模块<\/summary>\s*<a v-for="m in collapsedModules"/);
-  assert.doesNotMatch(app, /<details[^>]*\bopen\b/);
+test('mobile dock prioritizes tasks, training and notes, all spaces remain accessible', async () => {
+  const { desktopDock, mobileDock, spaceByKey } = await import('../src/lib/isle.js');
+  assert.deepEqual(mobileDock, ['home', 'todo', 'sport', 'note', 'timeline']);
+  assert.deepEqual(desktopDock, ['home', 'todo', 'checkin', 'read', 'sport', 'money', 'note', 'hot', 'timeline']);
+  for (const key of [...desktopDock, 'insight', 'settings', 'exerciseAtlas']) assert.ok(spaceByKey[key]);
+  const shell = fs.readFileSync(new URL('../src/components/IsleShell.vue', import.meta.url), 'utf8');
+  assert.match(shell, /compact.value \? mobileDock : desktopDock/);
+  assert.match(shell, /menu.open\('menu'\)/);
   assert.doesNotMatch(app, /restoreView\(/, '旧记忆不覆盖显式URL');
 });
 

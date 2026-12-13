@@ -1,15 +1,24 @@
 // 通用记录视图渲染：记录卡片、模块统计侧栏、模块头部、分页控件（与主站逻辑一致）
 import { icon, esc, attr } from "./icons.js";
-import { today, avgProgress, streak, ringSVG } from "./utils.js";
+import { today, avgProgress, streak, ringSVG, weekDates } from "./utils.js";
+import { sticker } from './isle-art.js';
+import { weekNames } from './isle.js';
 import { getData } from "./store.js";
 import RecordMedia from "./record-media.js";
 
 /* per-module hero header: icon + big number + label */
-export function headHero(m, big, label) {
-  const inner = `<div class="hero-ic" style="background:${m.tint};color:${m.color}">${icon(m.icon, 24)}</div>
-    <div class="hero-tx"><div class="hero-row"><span class="hero-v">${big}</span><span class="hero-l">${label}</span></div></div>`;
-  if (m.cover) return `<div class="hero has-cover"><div class="hero-bg" style="background-image:url('${attr(m.cover)}')"></div><div class="hero-inner">${inner}</div></div>`;
-  return `<div class="hero">${inner}</div>`;
+export function headHero(module, big, label, caption = '') {
+  return `<div class="isle-ui"><section class="hero gardens"><div><p>${esc(label)}</p><h2>${esc(big)}</h2>${caption ? `<small>${esc(caption)}</small>` : ''}</div><span class="bigicon">${sticker(module.key)}</span></section></div>`;
+}
+
+function habitWeek(item) {
+  const current = today();
+  const buttons = weekDates().map((date, index) => {
+    const done = !!item.log?.[date];
+    return `<button type="button" class="js-chk ${done ? 'finished' : ''}" data-id="${attr(item.id)}" data-date="${date}" aria-label="${attr(item.title)} ${date}" aria-pressed="${done}" ${date > current ? 'disabled' : ''}>
+      <small>${weekNames[index]}</small>${done ? icon('check', 17) : Number(date.slice(-2))}</button>`;
+  });
+  return `<div class="isle-ui"><div class="dates habitgrid">${buttons.join('')}</div></div>`;
 }
 
 export function recHTML(m, x) {
@@ -22,9 +31,8 @@ export function recHTML(m, x) {
   const customBlock = customMeta ? `<div class="meta-line">${customMeta}</div>` : "";
   const layout = x.layout || "default";
   const layoutCls = `rec-layout-${layout}`;
-  // 没有上传图时也按模块/样式补一张默认配图。
-  const imageSrc = x.image || RecordMedia.resolveRecordImage(x, m.key, layout);
-  const thumb = imageSrc ? `<img class="thumb" src="${attr(imageSrc)}" alt="查看图片" loading="lazy" decoding="async">` : "";
+  const imageSrc = x.image || (layout !== 'default' && RecordMedia.resolveRecordImage(x, m.key, layout));
+  const thumb = imageSrc ? `<img class="thumb" src="${attr(imageSrc)}" alt="查看图片" loading="lazy" decoding="async">` : `<span class="record-sticker">${sticker(m.key, `record-${x.id}`)}</span>`;
 
   // Notes use a compact photo grid regardless of a legacy layout; other modules stay unchanged.
   if (m.key === "note") {
@@ -64,10 +72,10 @@ export function recHTML(m, x) {
       ${x.note ? `<span class="rdate" style="margin-left:0;color:var(--text-tertiary)">${esc(x.note).slice(0, 40)}</span>` : ""}${customBlock}</div></div></div>`; }
   if (m.type === "checkin") {
     const on = !!(x.log && x.log[today()]); const st = streak(x.log);
-    return `<div class="rec ${layoutCls}" data-record-id="${x.id}">${acts}<div class="top"><div class="chk js-chk ${on ? "on" : ""}" data-id="${x.id}">${chkMark}</div>
+    return `<div class="rec habit-record ${layoutCls}" data-record-id="${x.id}">${acts}<div class="top">
       ${thumb}
       <div class="body" data-edit="${x.id}"><span class="rname">${esc(x.title)}</span>
-      <span class="streak">${icon("flame", 13)} 连续 ${st} 天</span>${on ? '<span class="badge" style="background:var(--accent-muted);color:var(--accent)">今日已打卡</span>' : ""}${customBlock}</div></div></div>`; }
+      <span class="streak">${icon("flame", 13)} 连续 ${st} 天</span>${on ? '<span class="badge" style="background:var(--accent-muted);color:var(--accent)">今日已打卡</span>' : ""}${customBlock}</div></div>${habitWeek(x)}</div>`; }
   if (m.type === "progress") {
     const pct = Math.min(100, Math.round((x.current / x.target) * 100 || 0));
     return `<div class="rec ${layoutCls}" data-record-id="${x.id}">${acts}<div class="top">${thumb}<div class="body" data-edit="${x.id}">

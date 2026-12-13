@@ -15,6 +15,8 @@
 @import "../css/form-controls.css";
 @import "../css/page-shell.css";
 @import "../css/interaction-affordances.css";
+@import "../css/isle.css";
+@import "../css/isle-modules.css";
 
 /* 页面基底 */
 html, body { background: var(--page-bg); color: var(--text); font-family: var(--font); touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -45,31 +47,6 @@ html, body { background: var(--page-bg); color: var(--text); font-family: var(--
 
 @media (prefers-reduced-motion: reduce) {
   .btn, .modal { transition: none !important; }
-}
-
-/* ---- 树影层（src/lib/leaf-shade.js）----
-   挂在 .layout 最底下一层；内容整体抬到它上面，叶影于是只从页面的空隙里透出来。
-   画布本身是低分辨率放大的，不加 CSS 模糊，保留那种“纸上看树荫”的软边。 */
-.leaf-shade { position: fixed; inset: 0; z-index: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
-.main { position: relative; z-index: 1; }
-
-/* ---- 模块切换：原生 View Transitions ----
-   默认交叉淡出让 old/new 两层同时半透明，中间帧会透出纸底发白。按 MDN「圆形揭示」
-   示例的官方做法关掉默认动画与混合：旧帧保持不透明垫在下面，App.vue 在
-   transition.ready 之后用 WAAPI 对 ::view-transition-new(root) 做 clip-path 揭示，
-   新帧从点击处整块盖上去，中途任何一帧都不会露底。 */
-@supports (view-transition-name: root) {
-  .view-swap { animation: none !important; }
-}
-::view-transition-image-pair(root) { isolation: auto; }
-/* UA 还会给 group 跑一段 250ms 的尺寸/位移补间；模块切换时 root 尺寸不变，
-   留着只会和 420ms 的揭示动画时长打架，直接关掉让时序只剩一条。 */
-::view-transition-group(root) { animation: none; }
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-  display: block;
 }
 
 /* 弹窗左下角那种“退路”按钮：不抢主按钮，但必须找得到 */

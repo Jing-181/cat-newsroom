@@ -1,9 +1,3 @@
-// 仅控制入口与展示，不删除模块、记录或旧排序配置。
-export const COLLAPSED_MODULE_KEYS = ["checkin", "read"];
-export function isPrimaryModule(key) {
-  return key !== "money" && !COLLAPSED_MODULE_KEYS.includes(key);
-}
-
 // 首页卡片布局清单：供首页按配置顺序渲染、个人配置页排序共用
 export const HOME_GROUPS = {
   rhythm: { en: "TODAY&nbsp;&nbsp;·&nbsp;&nbsp;RHYTHM", zh: "今日节奏" },
@@ -16,7 +10,7 @@ export const HOME_GROUPS = {
 
 // key：卡片标识（云端排序存 key 数组）；label：设置页显示名；group：所属分组（组头自动跟随）
 export const HOME_CARDS = [
-  { key: "clock", label: "日期问候", group: "rhythm" },
+  { key: "clock", label: "一周日历", group: "rhythm" },
   { key: "quick", label: "随手记", group: "rhythm" },
   { key: "daily", label: "每日一卡", group: "daily" },
   { key: "todo", label: "今天要做", group: "habits" },
@@ -26,7 +20,7 @@ export const HOME_CARDS = [
   { key: "report", label: "训练周复盘", group: "report" },
 ];
 
-export const DEFAULT_HOME_ORDER = ["clock", "quick", "todo", "goals", "trend", "pomo", "daily", "report"];
+export const DEFAULT_HOME_ORDER = ["clock", "todo", "goals", "trend", "quick", "pomo", "daily", "report"];
 
 // 两端默认顺序一致：先记录与执行，再看状态和生活小笺。
 // 只在用户没有自定义排序时使用；已保存的顺序（含云端拉回来的）一律优先，不覆盖。

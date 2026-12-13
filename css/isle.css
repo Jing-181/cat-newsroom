@@ -1,0 +1,690 @@
+
+:where(.isle-ui) figure,:where(.isle-ui) h1,:where(.isle-ui) h2,:where(.isle-ui) h3,:where(.isle-ui) h4,:where(.isle-ui) p,:where(.isle-ui) ul,:where(.isle-ui) button,:where(.isle-ui) input{margin:0}
+:where(.isle-ui) button,:where(.isle-ui) input,:where(.isle-ui) textarea,:where(.isle-ui) select{font:inherit;color:inherit}
+:where(.isle-ui) button{border:none;cursor:pointer;background:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;padding:0;gap:7px;font-weight:600}
+:where(.isle-ui) .lucide{flex:none;display:inline-block;vertical-align:middle}
+.isle{--side:clamp(360px,29.7vw,464px);--outer:clamp(24px,2.45vw,52px);--top:94px;--sea:#51d7e9;--deep:#25b9d5;height:100dvh;overflow:hidden;position:relative;isolation:isolate}
+:where(.isle-ui) .ocean i{position:absolute;display:block;height:3px;border-radius:90%;background:#f9ffff88;animation:glint 5s ease-in-out infinite}
+@keyframes glint{0%,100%{opacity:.1;transform:scaleX(.41)}
+50%{opacity:1;transform:scaleX(1.4)}
+}
+:where(.isle-ui) .isle-scene{position:absolute;display:grid;place-items:center;left:0;top:50%;transform:translateY(-50%);width:calc(100% - var(--side) - var(--outer));height:100%;pointer-events:none}
+:where(.isle-ui) .isle-stage{width:min(109%,115vh);position:relative;aspect-ratio:1.5025;flex:none;grid-area:1/1;opacity:0;transition:opacity .34s}
+:where(.isle-ui) .isle-stage.ready,:where(.isle-ui) .isle-stage.still{opacity:1}
+:where(.isle-ui) canvas{width:100%;height:100%;display:block;position:relative;cursor:grab;touch-action:pan-y;pointer-events:auto}
+:where(.isle-ui) canvas:active{cursor:grabbing}
+:where(.isle-ui) .reef{position:absolute;inset:34% 11.5% 18%;border-radius:50%;background:#64e7e4;box-shadow:0 4px 0 4px #d9ffffc4,0 5px 0 12px #95fbedab,0 10px 0 16px #c2ffff7a,0 20px 60px 26px #00bcb3aa}
+:where(.isle-ui) .reef:before,:where(.isle-ui) .reef:after{content:'';position:absolute;inset:-8%;border-radius:50%;border:3px solid #e7ffffa3;animation:surf 4.3s infinite}
+:where(.isle-ui) .reef:after{animation-delay:-2.15s}
+@keyframes surf{0%{transform:scale(.94);opacity:0}
+36%{opacity:.87}
+100%{opacity:0;transform:scale(1.13)}
+}
+:where(.isle-ui) .isle-stage button{position:absolute;pointer-events:auto}
+:where(.isle-ui) [data-pin=pet]{top:40%;left:51%;width:15%;height:29%;border-radius:48%;transform:translate(-50%,-50%)}
+:where(.isle-ui) [data-pin=read]{left:34%;top:16%}
+:where(.isle-ui) [data-pin=checkin]{left:25%;top:46%}
+:where(.isle-ui) [data-pin=sport]{left:72%;top:50%}
+:where(.isle-ui) [data-pin=note]{left:38%;top:54%}
+:where(.isle-ui) .map-pin{height:35px;transform:translate(-50%,-100%);background:#fffffff5;border-radius:30px;padding:0 14px;box-shadow:0 5px 16px #1d51592b,0 2px 4px #21565d15;gap:6px;font-size:14px;color:#132f36}
+:where(.isle-ui) .map-pin:before{content:'';display:block;position:absolute;background:#fff;width:11px;height:11px;bottom:-4px;left:calc(50% - 5.5px);rotate:45deg;border-radius:2px}
+:where(.isle-ui) .map-pin:after{content:'';display:block;position:absolute;top:calc(100% + 13px);left:calc(50% - 4.5px);width:9px;height:9px;border-radius:50%;background:white;box-shadow:0 0 0 5px #fff6;animation:pulse 2s ease infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px #fff3}
+}
+:where(.isle-ui) .headbar{position:absolute;inset:0 var(--outer) auto;display:flex;height:var(--top);align-items:center;justify-content:space-between}
+:where(.isle-ui) .hello{position:absolute;left:4.26vw;top:calc(var(--top) + 10px)}
+:where(.isle-ui) h1{font-size:clamp(34px,3.4vw,60px);line-height:1.18;letter-spacing:-1px}
+.isle-sheet{background:#fffffff5;position:absolute;top:var(--top);right:var(--outer);width:var(--side);border-radius:32px;bottom:var(--outer);padding:26px;box-shadow:0 21px 50px #16547720}
+:root[data-isle]{--ink:#123748;--muted:#61798a;--teal:#007b70;--aqua:#12b6a1;--faint:#ebf6f5;--pane:#fffffffa;--white:#fff;--line:#e3ecee;--fill:#f2f6f8;--glass:#ffffffa8;--elevated:0 8px 22px #165c7c16,inset 0 1px 0 #ffffff80;--grad:#cff4e6}
+.isle{--gap:clamp(16px,2.45vh,30px);--panel:var(--side);--space:calc(100% - var(--panel) - var(--outer));color:var(--ink);background:transparent}
+.isle.isle-inner{--panel:clamp(540px,49vw,912px)}
+.isle.expanded{--panel:calc(100% - 2 * var(--outer))}
+.isle.wide{--panel:0px;--space:100%}
+:root[data-isle="night"]{--ink:#ebfaff;--muted:#abbfd3;--teal:#72e4cf;--aqua:#15ba9f;--faint:#234552;--pane:#122b40fc;--white:#1c3a50;--line:#2c4b60;--fill:#203e55;--glass:#123247ce;--grad:#185456;--elevated:0 8px 22px #09163425,inset 0 1px 0 #ffffff20;color-scheme:dark}
+:where(.isle-ui) .ocean{background:linear-gradient(180deg,#83d7fc 0%,#bdefff 21%,#dbfbff 32%,#8cebf2 32.5%,#62dfe9 48%,#45cdde 76%,#32bbd4 100%)}
+:where(.isle-ui) .horizon{position:absolute;bottom:67.8%;width:100%;height:11%;left:0;color:#419cbb}
+:where(.isle-ui) .gulls{color:#3984a3;width:8vw;position:absolute;left:51%;top:13%;animation:float 7s ease-in-out infinite}
+:where(.isle-ui) .cloud{position:absolute;left:-4%;top:8%;width:12%;min-width:73px;height:3%;background:linear-gradient(white,#fff9);border-radius:90px 90px 45px 50px;opacity:.67;animation:drift 32s ease-in-out infinite alternate}
+:where(.isle-ui) .cloud:before,:where(.isle-ui) .cloud:after{content:'';position:absolute;width:40%;aspect-ratio:1.11;bottom:6%;background:linear-gradient(white 62%,#fff0);border-radius:50%;left:13%}
+:where(.isle-ui) .cloud:after{width:45%;bottom:11%;left:37%}
+:where(.isle-ui) .c1{top:26%;left:-5%}
+:where(.isle-ui) .c2{left:27%;top:12%;width:9%;opacity:.5;animation-delay:-21s}
+:where(.isle-ui) .c3{left:53%;top:24%;width:15%;animation-delay:-11s}
+:where(.isle-ui) .c4{left:88%;top:13%;width:19%;animation-delay:-17s}
+:where(.isle-ui) .c5{left:14%;top:22%;width:4%;height:1%;animation-delay:-7s}
+:where(.isle-ui) .c6{left:73%;top:6%;width:8%;animation-delay:-1s}
+@keyframes drift{to{translate:45% 0}
+}
+@keyframes float{50%{transform:translateY(-6px) rotate(3deg)}
+}
+.night .ocean{background:linear-gradient(#1e2d63,#5254a1 21%,#c296c5 32%,#557bc3 32.5%,#275ca5 52%,#133d74 77%,#112850)}
+.night .ocean i,.night .gulls,.night .cloud{opacity:.18}
+.night .cloud{filter:brightness(.8)}
+.night .stars{position:absolute;inset:0 0 70%;background:radial-gradient(circle at 8% 20%,white 1px,transparent 2px) 0 0/137px 88px,radial-gradient(circle at 6% 73%,#ffecc2 1.4px,transparent 2px) 0 0/221px 113px;animation:glintStars 4s infinite}
+@keyframes glintStars{50%{opacity:.45}
+}
+.night .gulls{color:white}
+.night .reef{filter:brightness(.59) hue-rotate(33deg)}
+.night .isle-stage.still canvas{filter:brightness(.73) hue-rotate(14deg)}
+:where(.isle-ui) .isle-scene{width:var(--space);top:52%;transition:width .62s cubic-bezier(.25,.95,.26,1),top .48s ease}
+:where(.isle-ui) .isle-stage{width:min(106%,111vh)}
+.isle-inner:not(.wide) .isle-stage{width:min(123%,96vh)}
+.isle-inner:not(.wide) .isle-scene{top:54%}
+:where(.isle-ui) .map-pin{transition:scale .2s,background .2s;transform-origin:0% 0%}
+:where(.isle-ui) .map-pin:hover{scale:1.08;background:#fff}
+:where(.isle-ui) .map-pin .lucide{stroke-width:2.6}
+:where(.isle-ui) [data-pin=read] .lucide{color:#ee7437}
+:where(.isle-ui) [data-pin=checkin] .lucide{color:#169960}
+:where(.isle-ui) [data-pin=sport] .lucide{color:#795ad1}
+:where(.isle-ui) [data-pin=note] .lucide{color:#288bdd}
+.isle-inner:not(.wide) .map-pin,.nopins .map-pin,.expanded:not(.wide) :is(.isle-scene,.dock,.hello,.map-control){display:none}
+:where(.isle-ui) .happy{position:absolute;left:45%;top:-10%;font-size:28px;pointer-events:none;color:#fa4376;text-shadow:0 2px white}
+:where(.isle-ui) .happy b{position:absolute;animation:bloom .98s ease-out both;--tx:-36px}
+:where(.isle-ui) .happy b:nth-child(2){--tx:4px;animation-delay:.09s;font-size:32px}
+:where(.isle-ui) .happy b:nth-child(3){--tx:42px;animation-delay:.02s;font-size:22px}
+@keyframes bloom{0%{transform:translateY(4px) scale(.2)}
+35%{opacity:1}
+100%{transform:translate(var(--tx),-70px) scale(1.3);opacity:0}
+}
+:where(.isle-ui) button{transition:background .16s,color .16s,transform .18s,opacity .18s;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:where(.isle-ui) button:active:not(:disabled){scale:.96}
+:where(.isle-ui) button:disabled{opacity:.42;cursor:default}
+:where(.isle-ui) :focus-visible{outline:3px solid #2674fd;outline-offset:2px}
+:where(.isle-ui) canvas:focus-visible{outline-offset:-6px}
+:where(.isle-ui) h1,:where(.isle-ui) h2,:where(.isle-ui) h3,:where(.isle-ui) strong,:where(.isle-ui) b{font-weight:700}
+:where(.isle-ui) h2{font-size:25px;line-height:1.3;letter-spacing:-.6px}
+:where(.isle-ui) h3{font-size:17px;line-height:1.4;letter-spacing:-.18px}
+:where(.isle-ui) p,:where(.isle-ui) small,:where(.isle-ui) time,:where(.isle-ui) .explain{color:var(--muted);font-weight:500}
+:where(.isle-ui) p{line-height:1.7;font-size:14px}
+:where(.isle-ui) small,:where(.isle-ui) time,:where(.isle-ui) .explain{font-size:13px}
+:where(.isle-ui) time,:where(.isle-ui) b,:where(.isle-ui) strong{font-variant-numeric:tabular-nums}
+:where(.isle-ui) .headbar,:where(.isle-ui) .map-control,:where(.isle-ui) .dock,.isle-sheet{z-index:2}
+:where(.isle-ui) .headbar{pointer-events:none}
+:where(.isle-ui) .headbar>*{pointer-events:auto}
+:where(.isle-ui) .lefthead,:where(.isle-ui) .tools,:where(.isle-ui) .glass,:where(.isle-ui) .rowhead,:where(.isle-ui) .titlebar,:where(.isle-ui) .isle-logo,:where(.isle-ui) .moodbar,:where(.isle-ui) .tools-row,:where(.isle-ui) .checkrow,:where(.isle-ui) .actions,:where(.isle-ui) .types,:where(.isle-ui) .tabs,:where(.isle-ui) .set-tabs,:where(.isle-ui) .spend,:where(.isle-ui) .record-header,:where(.isle-ui) .weekbar{display:flex;align-items:center}
+:where(.isle-ui) .glass,:where(.isle-ui) .menu-button,:where(.isle-ui) .back{background:var(--glass);box-shadow:var(--elevated);backdrop-filter:blur(18px);border-radius:99px}
+:where(.isle-ui) .isle-logo{gap:9px;height:48px}
+:where(.isle-ui) .isle-logo b{font-size:26px;letter-spacing:1px;font-weight:850}
+:where(.isle-ui) .isle-logo em{font-family:'Arial Rounded MT Bold','Trebuchet MS',sans-serif;font-size:17px;letter-spacing:-.7px;font-weight:800;font-style:normal;align-self:center;line-height:1;margin-top:5px}
+:where(.isle-ui) .menu-button{width:35px;height:35px;margin-left:18px}
+:where(.isle-ui) .tools{gap:12px}
+:where(.isle-ui) .tools>.glass,:where(.isle-ui) .profile{width:45px;height:45px;flex:none;justify-content:center}
+:where(.isle-ui) .profile{border-radius:50%;overflow:hidden;border:3px solid #fff;box-shadow:0 4px 10px #1250761c;background:#ffca51}
+:where(.isle-ui) .profile svg{width:100%;height:auto}
+:where(.isle-ui) .tools .timer{width:auto;padding:0 10px 0 15px;gap:10px}
+:where(.isle-ui) .timer strong{font-family:'Avenir Next',system-ui;font-size:16px;letter-spacing:.25px}
+:where(.isle-ui) .counting{background:var(--pane)}
+:where(.isle-ui) .counting .lucide{color:var(--teal)}
+:where(.isle-ui) .timer .start{width:26px;height:26px;border-radius:50%;color:var(--white);background:var(--ink)}
+:where(.isle-ui) .timer .start .lucide{fill:currentColor;margin-left:1px;color:inherit}
+:where(.isle-ui) .hello{top:calc(var(--top) + 5px);animation:appear .48s both;pointer-events:none;max-width:calc(var(--space)*.63);z-index:1}
+:where(.isle-ui) .hello h1{display:flex;align-items:center;font-family:'Avenir Next','PingFang SC',system-ui,sans-serif;font-weight:750;word-break:break-word;font-size:clamp(34px,3.25vw,61px);letter-spacing:-1.45px}
+:where(.isle-ui) .hello p{margin-top:10px;color:inherit;opacity:.88;font-size:16px;font-weight:600;display:flex;align-items:center;gap:14px}
+:where(.isle-ui) .hello p i{width:4px;height:4px;background:currentColor;border-radius:50%}
+:where(.isle-ui) .daylight{display:inline-block;height:.69em;width:.69em;margin-left:.48em;background:radial-gradient(circle at 31% 23%,#ffef89,#ffbf20 62%,#ff8e00);box-shadow:0 3px 9px #fe7f122e;position:relative;border-radius:50%;flex:none}
+:where(.isle-ui) .daylight:before{content:'';position:absolute;inset:-31%;border-radius:50%;background:repeating-conic-gradient(#ffab14 0 7deg,transparent 9deg 36deg);mask:radial-gradient(circle,transparent 54%,black 55% 71%,transparent 72%);animation:sunshine 31s linear infinite}
+@keyframes sunshine{to{rotate:1turn}
+}
+:where(.isle-ui) .daylight.moon{background:#ffedb4;mask:radial-gradient(circle at 71% 23%,transparent 49%,black 50%)}
+:where(.isle-ui) .moon:before{display:none}
+:where(.isle-ui) .back{font-size:13px;height:32px;margin-bottom:16px;padding:0 13px;pointer-events:auto}
+.isle-inner:not(.wide) h1{font-size:clamp(32px,2.72vw,53px)}
+:where(.isle-ui) .map-control{position:absolute;left:var(--outer);top:calc(50% + min(18vw,19vh));padding:4px;gap:1px;flex-direction:column;transition:top .4s}
+:where(.isle-ui) .map-control button,:where(.isle-ui) .mini{width:34px;height:34px;border-radius:50%;flex:none}
+.isle-inner:not(.wide) .map-control{top:35%}
+.wide .map-control{top:auto;left:50%;bottom:calc(var(--outer) + 6px);translate:-50% 0;flex-direction:row;padding:6px 12px;gap:10px}
+:where(.isle-ui) .dock{position:absolute;left:calc(var(--space)/2);bottom:var(--outer);translate:-50% 0;justify-content:space-evenly;gap:3px;padding:9px 14px;width:min(92vw,var(--space) - 2 * var(--outer),836px);border:1px solid #ffffff87;border-radius:30px;box-shadow:0 16px 38px #0864822e,inset 0 2px 0 #ffffff48;background:color-mix(in srgb,var(--pane) 85%,transparent);backdrop-filter:blur(24px);transition:width .52s,left .52s}
+.night .dock{border-color:#ffffff17}
+:where(.isle-ui) .dock button{border-radius:19px;flex-direction:column;flex:1;gap:4px;font-size:13px;height:75px;min-width:0}
+:where(.isle-ui) .dock button span{display:block;width:clamp(32px,3.13vw,48px);height:auto;line-height:0;filter:drop-shadow(0 4px 2px #184d651c);transition:transform .32s cubic-bezier(.19,1.6,.54,1)}
+:where(.isle-ui) .dock button.active{color:var(--teal);background:color-mix(in srgb,var(--aqua) 15%,transparent)}
+:where(.isle-ui) .dock button.add,:where(.isle-ui) .dark-arrow,:where(.isle-ui) .primary{background:var(--ink);color:var(--white)}
+:where(.isle-ui) .dock .add{width:clamp(40px,3.6vw,55px);height:auto;aspect-ratio:1;border-radius:50%;flex:none;margin:0 6px 0 10px;box-shadow:0 4px 10px #17374722}
+.isle-inner .dock{padding:8px;gap:0}
+.isle-inner .dock button:not(.add){height:64px;font-size:12px}
+.isle-inner .dock button span{width:clamp(25px,2.3vw,41px)}
+.isle-inner .dock .add{max-width:38px;margin-inline:3px}
+:where(.isle-ui) .dock .more,:where(.isle-ui) .mobile-back{display:none}
+.isle-sheet{width:var(--panel);background:var(--pane);padding:clamp(20px,2vw,34px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:transparent transparent;border:1px solid #ffffff42;transition:width .54s cubic-bezier(.28,.92,.24,1)}
+.isle-sheet:hover{scrollbar-color:#8dabbc55 transparent}
+.isle-content{max-width:1090px;margin:auto;animation:appear .42s cubic-bezier(.26,.84,.2,1)}
+@keyframes appear{from{opacity:0;transform:translateY(12px)}
+to{opacity:1;transform:translateY(0)}
+}
+.isle-sheet.home-sheet .isle-content{display:flex;flex-direction:column;min-height:100%;gap:var(--gap);justify-content:space-between}
+.isle-sheet.home-sheet .isle-content>*{flex-shrink:0}
+:where(.isle-ui) .titlebar,:where(.isle-ui) .rowhead,:where(.isle-ui) .tools-row{gap:9px}
+:where(.isle-ui) .titlebar h2,:where(.isle-ui) .rowhead>:first-child{margin-right:auto}
+:where(.isle-ui) .titlebar{min-height:37px}
+:where(.isle-ui) .mini,:where(.isle-ui) .soft,:where(.isle-ui) .tag,:where(.isle-ui) .count,:where(.isle-ui) .search,:where(.isle-ui) .secondary,:where(.isle-ui) .set-tabs button{background:var(--fill)}
+:where(.isle-ui) .soft,:where(.isle-ui) .primary,:where(.isle-ui) .secondary,:where(.isle-ui) .tag,:where(.isle-ui) .count,:where(.isle-ui) .link{font-size:14px;padding:0 16px;height:42px;border-radius:30px;gap:6px;font-weight:640}
+:where(.isle-ui) .soft,:where(.isle-ui) .tag,:where(.isle-ui) .count{background:var(--faint);color:var(--teal);padding:0 12px;height:34px;font-size:13px}
+:where(.isle-ui) .primary.small{height:37px;padding:0 14px;font-size:13px}
+:where(.isle-ui) .link{color:var(--teal);padding:0 4px;font-size:14px;height:34px}
+:where(.isle-ui) .link.red,:where(.isle-ui) .red{color:#e4504f}
+:where(.isle-ui) .primary.warning{background:#cc4242;color:white}
+:where(.isle-ui) .green{color:var(--teal)}
+:where(.isle-ui) .full{width:100%}
+:where(.isle-ui) .dates,:where(.isle-ui) .habit-row,:where(.isle-ui) .month{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+:where(.isle-ui) .dates button{flex-direction:column;border-radius:18px;gap:3px;padding:8px 0;position:relative;min-width:0}
+:where(.isle-ui) .dates strong{font-size:18px;line-height:1.3}
+:where(.isle-ui) .dates small{font-size:12px}
+:where(.isle-ui) .dates i{width:5px;height:5px;position:absolute;bottom:6px;background:var(--aqua);border-radius:50%}
+.home-sheet .dates button{padding-bottom:15px}
+:where(.isle-ui) .dates .chosen,:where(.isle-ui) .types .chosen,:where(.isle-ui) .tabs .chosen,:where(.isle-ui) .month .chosen,:where(.isle-ui) .set-tabs .chosen,:where(.isle-ui) .dates .finished{background:var(--ink);color:var(--white)}
+:where(.isle-ui) .chosen small,:where(.isle-ui) .dates .finished small{color:inherit;opacity:.88}
+:where(.isle-ui) .chosen i{background:#43e5c6}
+:where(.isle-ui) .rowhead button:first-child{gap:10px;justify-content:flex-start}
+:where(.isle-ui) .rowhead .mini{width:28px;height:28px}
+:where(.isle-ui) .count{display:inline-flex;align-items:center;font-size:12px;height:23px;padding:0 9px}
+:where(.isle-ui) .rowhead{margin-bottom:6px}
+:where(.isle-ui) .rowhead :last-child.mini{background:none;color:var(--muted)}
+:where(.isle-ui) .checkrow{gap:12px;min-height:42px}
+.home-sheet .checkrow{min-height:clamp(38px,4.9vh,56px)}
+:where(.isle-ui) .tick{border-radius:50%;height:21px;width:21px;border:1.7px solid #b9cbd0;color:transparent;flex:none}
+:where(.isle-ui) .checked .tick{background:var(--aqua);border-color:var(--aqua);color:white;animation:pop .4s both}
+@keyframes pop{0%{scale:.7}
+55%{scale:1.14}
+100%{scale:1}
+}
+:where(.isle-ui) .checked .rowbody span{text-decoration:line-through;color:var(--muted);opacity:.71}
+:where(.isle-ui) .checked time{opacity:.77}
+:where(.isle-ui) .rowbody{flex:1;min-width:0;align-self:stretch;font-weight:530;font-size:15px;gap:12px}
+:where(.isle-ui) .rowbody span{min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left;margin-right:auto}
+:where(.isle-ui) .rowbody time{font-family:'Avenir Next',system-ui;font-size:13px;font-weight:550}
+:where(.isle-ui) .today-checks{border-top:1px solid var(--line);padding-top:calc(var(--gap)*.75)}
+:where(.isle-ui) .habit-row{margin:14px -7px 0;grid-template-columns:repeat(4,minmax(0,1fr))}
+:where(.isle-ui) .habit-row button{flex-direction:column;gap:7px;font-weight:550;width:100%;min-width:0}
+:where(.isle-ui) [data-color="0"]{--badge:#3389e4;--bg:#e4f3ff}
+:where(.isle-ui) [data-color="1"]{--badge:#179975;--bg:#d8f8ec}
+:where(.isle-ui) [data-color="2"]{--badge:#df7418;--bg:#fff0ce}
+:where(.isle-ui) [data-color="3"]{--badge:#8360de;--bg:#f0eaff}
+:where(.isle-ui) .habit-row span,:where(.isle-ui) .badge{height:46px;width:46px;border-radius:17px;background:var(--bg);color:var(--badge);display:grid;place-items:center;position:relative;transition:scale .23s;font-style:normal;flex:none}
+:where(.isle-ui) .habit-row small{text-overflow:ellipsis;overflow:hidden;max-width:100%;font-size:12px;color:var(--ink)}
+:where(.isle-ui) .habit-row i{position:absolute;bottom:-2px;right:-3px;border-radius:50%;width:18px;height:18px;background:var(--aqua);border:2px solid var(--pane);color:white;align-items:center;justify-content:center;display:none}
+:where(.isle-ui) .habit-row .hit i{display:flex;animation:pop .375s}
+:where(.isle-ui) .hero{background:linear-gradient(112deg,var(--grad),var(--faint));padding:21px;border-radius:22px;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:space-between;gap:14px;text-align:left}
+:where(.isle-ui) .hero h2{font-size:32px;letter-spacing:-1px}
+:where(.isle-ui) .hero small,:where(.isle-ui) .hero p{color:inherit;opacity:.79}
+:where(.isle-ui) .workout{min-height:112px;background:linear-gradient(108deg,#e3defe,#d6e5ff 72%,#c4e4ff);color:#232e53;padding:16px 19px;isolation:isolate}
+:where(.isle-ui) .workout:before,:where(.isle-ui) .training-board:before{content:'';position:absolute;inset:-60% -25% -66% 40%;background:repeating-radial-gradient(ellipse at 48% 89%,transparent 0 11px,#ffffff50 12px 13px);rotate:35deg;z-index:-1}
+:where(.isle-ui) .workout strong,:where(.isle-ui) .workout small{display:block;font-size:12px}
+:where(.isle-ui) .workout strong{font-size:21px;margin:3px 0;font-weight:750}
+:where(.isle-ui) .workout em{position:absolute;width:27%;max-width:120px;right:18%;top:50%;translate:0 -50%;rotate:3deg;filter:drop-shadow(1px 8px 4px #5330b633);animation:float 4.4s ease-in-out infinite}
+:where(.isle-ui) .dark-arrow{display:grid;place-items:center;background:#273466;color:#fff;border-radius:50%;width:35px;height:35px;font-style:normal}
+:where(.isle-ui) .moodbar{gap:6px;justify-content:space-between}
+:where(.isle-ui) .moodbar h3{font-size:16px}
+:where(.isle-ui) .moodbar>button:first-child:has(h3){margin-right:auto}
+:where(.isle-ui) .moodbar button[aria-label]{width:12.5%;min-width:0;max-width:46px;aspect-ratio:1;border-radius:50%;padding:3px;transition:filter .22s,scale .2s}
+:where(.isle-ui) .moodbar svg{width:100%;overflow:visible}
+:where(.isle-ui) .moodbar .on{box-shadow:0 0 0 2px var(--ink);animation:pop .42s}
+:where(.isle-ui) .moodbar:has(.on) button[aria-label]:not(.on){filter:saturate(.73)}
+.quiet *,.quiet :before,.quiet :after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+:where(.isle-ui) .dock{display:flex;align-items:center}
+:where(.isle-ui) .rowbody{font-weight:500}
+:where(.isle-ui) .workout em{line-height:0;right:19%;width:25%}
+.isle-inner .isle-content>.titlebar{margin-bottom:24px}
+.isle-inner .isle-content{overflow-wrap:anywhere}
+.isle-inner .isle-content>:is(.tools-row,.types,.tabs,.hero,.metrics,.record-header,.bottom-tabs,.spend,.task-group),:where(.isle-ui) .isle-inside :is(.types,.set-tabs,.hero),:where(.isle-ui) .isle-inside>section{margin-bottom:18px}
+:where(.isle-ui) .tools-row{gap:14px}
+:where(.isle-ui) .search{display:flex;align-items:center;height:44px;padding:0 14px;color:var(--muted);gap:10px;border-radius:16px;flex:1;min-width:0}
+:where(.isle-ui) .search input{width:100%;min-width:0;outline:none;background:none;border:none;color:var(--ink)}
+:where(.isle-ui) .search:focus-within{box-shadow:0 0 0 2px #2bbda8}
+:where(.isle-ui) .tabs,:where(.isle-ui) .types,:where(.isle-ui) .actions,:where(.isle-ui) .set-tabs,:where(.isle-ui) .spend,:where(.isle-ui) .record-header,:where(.isle-ui) .weekbar{gap:8px;flex-wrap:wrap}
+:where(.isle-ui) .tabs,:where(.isle-ui) .set-tabs{background:var(--fill);padding:4px;gap:3px;border-radius:18px;width:fit-content;max-width:100%}
+:where(.isle-ui) .tabs button,:where(.isle-ui) .types button,:where(.isle-ui) .set-tabs button,:where(.isle-ui) .month button{padding:0 15px;min-height:35px;border-radius:14px;font-size:14px;flex:1}
+:where(.isle-ui) .types button,:where(.isle-ui) .set-tabs button,:where(.isle-ui) .month button{background:var(--fill)}
+:where(.isle-ui) .set-tabs button{padding:6px 10px;font-size:13px}
+:where(.isle-ui) .set-tabs small{font-size:12px}
+:where(.isle-ui) .tabs .chosen,:where(.isle-ui) .set-tabs .chosen{background:var(--white);color:var(--teal);box-shadow:0 2px 7px #27354712}
+:where(.isle-ui) .types button{min-height:39px;padding:0 12px}
+:where(.isle-ui) .types{gap:6px}
+:where(.isle-ui) .records,:where(.isle-ui) .task-group,:where(.isle-ui) .entry,:where(.isle-ui) .book,:where(.isle-ui) .atlas button,:where(.isle-ui) .metrics button{border-radius:21px;border:1px solid var(--line);background:var(--white);overflow:hidden}
+:where(.isle-ui) .task-group{padding:16px 19px}
+:where(.isle-ui) .task-group .checkrow{min-height:54px;border-top:1px solid var(--line)}
+:where(.isle-ui) .task-group .rowbody span,:where(.isle-ui) .line>span,:where(.isle-ui) .line :is(small,b,strong),:where(.isle-ui) .entry>div,:where(.isle-ui) .book>div{overflow-wrap:anywhere;white-space:normal}
+:where(.isle-ui) .task-group .rowbody small,:where(.isle-ui) .line small,:where(.isle-ui) .book small,:where(.isle-ui) .line strong{display:block}
+:where(.isle-ui) .task-group time{font-size:12px}
+:where(.isle-ui) .task-group>.line{padding:0 0 13px}
+:where(.isle-ui) .task-group .rowhead .mini{height:29px;width:29px}
+:where(.isle-ui) .line{min-height:62px;width:100%;justify-content:flex-start;text-align:left;gap:14px;padding:12px 15px;border-radius:0;line-height:1.52;white-space:normal}
+:where(.isle-ui) .line>:is(strong,span):first-of-type:not(.avatar),:where(.isle-ui) .line>span:not(.avatar){margin-right:auto;min-width:0;text-align:left;overflow-wrap:anywhere}
+:where(.isle-ui) .line>small{flex:none}
+:where(.isle-ui) .line>span small,:where(.isle-ui) .line p{margin-top:2px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+:where(.isle-ui) .line>span{flex:1;overflow:hidden}
+:where(.isle-ui) .line>b,:where(.isle-ui) .line>small{white-space:nowrap}
+:where(.isle-ui) .line>i:not(.switch){width:41px;height:41px;flex:none;line-height:0;border-radius:14px}
+:where(.isle-ui) .line+.line{border-top:1px solid var(--line)}
+:where(.isle-ui) .line .lucide:last-child{color:var(--muted)}
+:where(.isle-ui) .line .badge .lucide{color:var(--badge)}
+:where(.isle-ui) .line .tag{height:auto;padding:5px 11px;font-size:12px}
+:where(.isle-ui) .empty{text-align:center;color:var(--muted);font-size:14px;min-height:78px;display:grid;place-items:center;width:100%}
+:where(.isle-ui) .bigicon{width:108px;display:block;margin-right:5%;line-height:0;flex:none;filter:drop-shadow(2px 5px 3px #1366551c);animation:float 3.8s infinite ease-in-out}
+:where(.isle-ui) .habitgrid button{min-height:57px;background:var(--fill);border-radius:13px}
+:where(.isle-ui) .habitgrid strong{font-size:15px;line-height:19px}
+:where(.isle-ui) .dates .finished{background:#d6f8eb;color:#087761}
+:where(.isle-ui) .library,:where(.isle-ui) .journal,:where(.isle-ui) .metrics,:where(.isle-ui) .atlas,:where(.isle-ui) .pair,:where(.isle-ui) .steppers,:where(.isle-ui) .launcher{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.expanded :is(.library,.journal,.atlas){grid-template-columns:repeat(3,minmax(0,1fr))}
+:where(.isle-ui) .book{min-height:176px;display:flex;justify-content:flex-start;text-align:left;white-space:normal;padding:16px;gap:16px}
+:where(.isle-ui) .cover{overflow:hidden;position:relative;isolation:isolate;width:43%;flex:none;aspect-ratio:.698;align-self:center;padding:15px 9px 9px 15px;font-family:Georgia,serif;color:#fff;box-shadow:2px 3px 0 #f8eed9,3px 5px 0 #ccd6d9,2px 7px 9px #102d4526;border-radius:4px 7px 7px 4px;--book:#105573;--sun:#ffbf4e;--hill:#dff3f3;background:linear-gradient(100deg,#fff3,transparent 65%),var(--book);max-width:118px;rotate:-3deg}
+:where(.isle-ui) .cover:before,:where(.isle-ui) .cover:after{content:'';position:absolute;z-index:-1}
+:where(.isle-ui) .cover:before{width:50%;aspect-ratio:1;border-radius:50%;background:var(--sun);bottom:13%;left:44%}
+:where(.isle-ui) .cover:after{left:-20%;right:25%;bottom:-27%;height:57%;background:var(--hill);rotate:33deg;box-shadow:54px -21px 0 #ffffff73;border-radius:26px}
+:where(.isle-ui) .cover i{height:100%;width:4px;border-inline:1px solid #fff2;position:absolute;left:6px;background:#0002;top:0}
+:where(.isle-ui) .cover small{font-size:10px;color:inherit;opacity:.83}
+:where(.isle-ui) .cover b{font-size:16px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25;margin-top:6px}
+:where(.isle-ui) [data-cover="1"]{--book:#e47936;--sun:#ffe7a9;--hill:#623c62}
+:where(.isle-ui) [data-cover="2"]{--book:#112c35;--sun:#cdff6d;--hill:#1e8c73}
+:where(.isle-ui) [data-cover="3"]{--book:#716cc7;--hill:#ede2ff}
+:where(.isle-ui) [data-cover="4"]{--book:#b93c26;--hill:#f3c886}
+:where(.isle-ui) [data-cover="5"]{--book:#267b81;--hill:#7fd7bb}
+:where(.isle-ui) .book>div:last-child{flex:1;min-width:0}
+:where(.isle-ui) .book p{margin-top:15px;font-size:12px}
+:where(.isle-ui) .book small{font-size:11px}
+:where(.isle-ui) .bar{margin:5px 0;height:6px;background:var(--fill);border-radius:12px}
+:where(.isle-ui) .bar i{display:block;height:100%;border-radius:12px;background:var(--aqua)}
+:where(.isle-ui) .wallet{background:linear-gradient(103deg,#113447,#1e636e);color:#fff;padding:25px 7%;gap:12px}
+:where(.isle-ui) .wallet h2{font-size:clamp(28px,2.54vw,52px);margin:5px 0 13px;overflow-wrap:anywhere}
+:where(.isle-ui) .wallet>div:first-child{min-width:0}
+:where(.isle-ui) .pie{width:min(38%,147px);aspect-ratio:1;border-radius:50%;flex:none;margin:4px;display:grid;place-items:center;animation:turn .7s ease-out}
+@keyframes turn{from{transform:rotate(-32deg) scale(.84)}
+}
+:where(.isle-ui) .pie b{background:#174957;width:72%;height:72%;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;font-size:18px}
+:where(.isle-ui) .pie b small{font-size:11px}
+:where(.isle-ui) .spend{gap:9px 18px}
+:where(.isle-ui) .spend span{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+:where(.isle-ui) .spend i{width:10px;height:10px;border-radius:4px}
+:where(.isle-ui) .journal{align-items:start}
+:where(.isle-ui) .entry{display:block;white-space:normal;text-align:left}
+:where(.isle-ui) .postcard,:where(.isle-ui) .entry img,:where(.isle-ui) .photopreview{aspect-ratio:2.15;width:100%;display:block;object-fit:cover;line-height:0;overflow:hidden}
+:where(.isle-ui) .postcard svg{width:100%;height:100%}
+:where(.isle-ui) .photopreview{object-fit:contain;background:var(--fill);border-radius:15px}
+:where(.isle-ui) .entry>div{padding:16px 18px}
+:where(.isle-ui) .entry small{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+:where(.isle-ui) .entry i{width:26px;display:block;line-height:0}
+:where(.isle-ui) .entry p{margin-top:8px;font-weight:400;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
+:where(.isle-ui) .memory{border-left:2px dashed var(--line);padding:0 0 16px 20px;margin-left:9px;position:relative}
+:where(.isle-ui) .memory:before{content:'';position:absolute;width:10px;height:10px;top:6px;left:-6px;border-radius:50%;background:var(--aqua);box-shadow:0 0 0 4px var(--faint)}
+:where(.isle-ui) .memory .line{padding:12px 4px;border-radius:12px}
+:where(.isle-ui) .memory .line p{font-size:13px}
+:where(.isle-ui) .feelings{display:block}
+:where(.isle-ui) .feelings .graph{width:100%;height:126px;display:block;margin:6px 0}
+:where(.isle-ui) .feelings .dates{gap:0}
+:where(.isle-ui) .feelings .dates span{width:min(80%,34px);line-height:0}
+:where(.isle-ui) .metrics,:where(.isle-ui) .launcher{grid-template-columns:repeat(3,minmax(0,1fr))}
+:where(.isle-ui) .metrics button{padding:17px 10px;flex-direction:column;gap:4px;white-space:normal;overflow-wrap:anywhere}
+:where(.isle-ui) .metrics strong{font-size:18px}
+:where(.isle-ui) .metrics .lucide{color:var(--teal)}
+:where(.isle-ui) .switch{position:relative;display:block;width:44px;height:26px;border-radius:25px;background:#a9bbc4;transition:background .2s}
+:where(.isle-ui) .switch:after{content:'';position:absolute;left:3px;top:3px;background:white;width:20px;height:20px;border-radius:50%;transition:transform .2s;box-shadow:0 2px 5px #0001}
+:where(.isle-ui) [aria-checked=true] .switch{background:var(--aqua)}
+:where(.isle-ui) [aria-checked=true] .switch:after{transform:translateX(18px)}
+:where(.isle-ui) .line .avatar{max-width:68px;line-height:0}
+:where(.isle-ui) .explain{margin:16px 0}
+:where(.isle-ui) .training-board{background:linear-gradient(120deg,#ece9ff,#cadbff);color:#282d5a;isolation:isolate;display:block;padding:26px}
+.night .training-board,.night .workout{background:linear-gradient(120deg,#403c76,#394d83);color:#f5f7ff}
+:where(.isle-ui) .training-board h2{font-size:clamp(29px,2.89vw,48px);margin:6px 0}
+:where(.isle-ui) .training-board .description{position:relative;z-index:1;width:65%}
+:where(.isle-ui) .weight-art{position:absolute;width:32%;right:6%;top:50%;translate:0 -50%;rotate:8deg;max-width:198px;line-height:0;animation:lift 3.3s ease-in-out infinite;filter:drop-shadow(2px 12px 7px #523b9a42)}
+@keyframes lift{50%{transform:rotate(-10deg) translateY(-7px)}
+}
+:where(.isle-ui) .actions{margin-top:20px;gap:10px;justify-content:flex-end}
+:where(.isle-ui) .training-board .actions{justify-content:flex-start;position:relative;z-index:1}
+:where(.isle-ui) .training-board .secondary{background:#ffffffb8;color:#233354}
+:where(.isle-ui) .record-header{justify-content:space-between;background:var(--fill);padding:14px 24px;border-radius:20px;flex-wrap:nowrap;gap:16px}
+:where(.isle-ui) .record-header h3{white-space:nowrap}
+:where(.isle-ui) .weekbar{flex:1;flex-wrap:nowrap;align-items:end;justify-content:space-around;gap:3px;max-width:70%}
+:where(.isle-ui) .weekbar>div{display:grid;gap:4px;justify-items:center}
+:where(.isle-ui) .weekbar i,:where(.isle-ui) .mini-bars i{background:var(--aqua);width:15px;border-radius:10px;transform-origin:bottom;animation:grow .6s ease-out both}
+:where(.isle-ui) .weekbar>div:nth-child(3n) i{background:#8d78ea}
+:where(.isle-ui) .weekbar>div:last-child i{background:#ff912a}
+@keyframes grow{from{transform:scaleY(.03)}
+}
+:where(.isle-ui) .weekbar small{font-size:11px}
+:where(.isle-ui) .bottom-tabs{margin-bottom:8px}
+:where(.isle-ui) .line>.mini-bars{display:flex;gap:4px;align-items:end;flex:0 1 124px;justify-content:end}
+:where(.isle-ui) .mini-bars i{width:8px}
+:where(.isle-ui) .atlas{gap:9px}
+:where(.isle-ui) .atlas button{border-radius:16px}
+:where(.isle-ui) .atlas .line+.line{border-top-color:var(--line)}
+:where(.isle-ui) dialog{background:var(--pane);color:var(--ink);position:fixed;box-shadow:0 26px 100px #0e2c4d45;border:0;border-radius:30px;margin:auto;width:min(92vw,490px);padding:0;max-height:88dvh;overscroll-behavior:contain;scrollbar-width:none;overflow-wrap:anywhere}
+:where(.isle-ui) dialog[open]{animation:reveal .29s cubic-bezier(.1,.85,.22,1.16)}
+:where(.isle-ui) dialog::backdrop{background:#07233859;backdrop-filter:blur(7px)}
+@keyframes reveal{from{opacity:0;transform:translateY(20px) scale(.94)}
+}
+:where(.isle-ui) .isle-inside{padding:26px}
+:where(.isle-ui) .isle-inside h2{font-size:22px}
+:where(.isle-ui) .isle-inside>.titlebar{margin-bottom:21px}
+:where(.isle-ui) .isle-inside .actions>*:not(.link,.mini){flex:1}
+:where(.isle-ui) .isle-inside .actions{margin:15px 0 0}
+:where(.isle-ui) .isle-inside .actions+.link,:where(.isle-ui) .isle-inside>.primary.full,:where(.isle-ui) .isle-inside>.soft.full{margin-top:16px}
+:where(.isle-ui) .isle-inside>section{margin-top:18px}
+:where(.isle-ui) .isle-inside p{font-size:15px;white-space:pre-line}
+:where(.isle-ui) .isle-inside .records{margin-top:12px}
+:where(.isle-ui) .isle-inside .hero{padding:16px}
+:where(.isle-ui) .launcher{margin-top:14px;gap:8px}
+:where(.isle-ui) .launcher button{background:var(--fill);flex-direction:column;border-radius:18px;height:94px;font-size:14px;gap:6px}
+:where(.isle-ui) .launcher span{width:40px;line-height:0}
+:where(.isle-ui) .month{align-items:center;text-align:center;gap:6px}
+:where(.isle-ui) .month button{min-width:0;padding:0;height:42px}
+:where(.isle-ui) .month .today{box-shadow:0 0 0 2px var(--aqua)}
+:where(.isle-ui) .roomy{padding:22px 10px 8px}
+@media(hover:hover){
+ :where(.isle-ui) .mini:hover,:where(.isle-ui) .soft:hover,:where(.isle-ui) .secondary:hover,:where(.isle-ui) .tick:hover,:where(.isle-ui) .launcher button:hover,:where(.isle-ui) .month button:not(.chosen):hover,:where(.isle-ui) .dates button:not(.chosen):not(.finished):hover,:where(.isle-ui) .types button:not(.chosen):hover,:where(.isle-ui) .tabs button:not(.chosen):hover,:where(.isle-ui) .set-tabs button:not(.chosen):hover,:where(.isle-ui) .map-control button:hover{background:color-mix(in srgb,var(--aqua) 13%,var(--fill))}
+ :where(.isle-ui) .primary:hover,:where(.isle-ui) .dock .add:hover{opacity:.89}
+:where(.isle-ui) .dock button:hover span{transform:translateY(-6px) rotate(-6deg) scale(1.12)}
+:where(.isle-ui) .dock button:hover{color:var(--teal)}
+:where(.isle-ui) .dock .add:hover{color:var(--white);transform:rotate(10deg)}
+ :where(.isle-ui) .habit-row button:hover span,:where(.isle-ui) .moodbar button:hover svg{scale:1.12}
+:where(.isle-ui) .line:not(.hero):hover,:where(.isle-ui) .entry:hover,:where(.isle-ui) .book:hover,:where(.isle-ui) .metrics button:hover{background:var(--faint)}
+:where(.isle-ui) .rowbody:hover,:where(.isle-ui) .link:hover{color:var(--teal)}
+:where(.isle-ui) .tools>.glass:hover,:where(.isle-ui) .menu-button:hover,:where(.isle-ui) .back:hover{background:var(--pane)}
+}
+:where(.isle-ui) .isle-stage.still canvas{cursor:default}
+.isle:has(.isle-stage.still) .map-control button:first-child{display:none}
+:where(.isle-ui) .isle-stage.still [data-pin=read]{left:41.26%;top:14.3%}
+:where(.isle-ui) .isle-stage.still [data-pin=checkin]{left:25.14%;top:44.75%}
+:where(.isle-ui) .isle-stage.still [data-pin=sport]{left:71.63%;top:50%}
+:where(.isle-ui) .isle-stage.still [data-pin=note]{left:37.42%;top:55.05%}
+:where(.isle-ui) .isle-stage.still [data-pin=pet]{top:42%}
+:where(.isle-ui) .task-group .rowhead button:first-child,:where(.isle-ui) .isle-inside .rowhead b{min-width:0;word-break:break-word;white-space:normal;text-align:left}
+:where(.isle-ui) .set-tabs button{white-space:normal;min-width:110px;overflow-wrap:anywhere}
+:where(.isle-ui) .set-tabs button small{white-space:nowrap}
+:where(.isle-ui) .hello h1{overflow-wrap:anywhere}
+.night .isle-logo path:last-child{stroke:#19354c}
+.isle-sheet{scrollbar-gutter:stable}
+.isle{display:flow-root}
+:where(.isle-ui) .isle-stage :is([data-pin=pet],.map-pin){touch-action:pan-y}
+html:has(dialog[open]){overflow:hidden}
+:where(.isle-ui) .cover{container-type:inline-size}
+:where(.isle-ui) .cover b{font-size:clamp(11px,16.3cqw,16px);text-wrap:balance}
+.isle:not(.wide) .workout,:where(.isle-ui) .training-board{overflow:clip}
+@media(min-width:901px) and (min-height:831px){.isle{--gap:clamp(14px,2.14vh,28px)}
+}
+@media(min-width:901px) and (min-height:695px) and (max-height:745px){.isle .home-sheet{--gap:11px}
+}
+@media(max-width:380px){:where(.isle-ui) .titlebar:has(.plan-key){gap:6px}
+:where(.isle-ui) .titlebar:has(.plan-key) .soft{padding-inline:9px}
+:where(.isle-ui) .plan-key .lucide{display:none}
+}
+@media(max-width:350px){:where(.isle-ui) .map-pin[data-pin=checkin]{margin-top:-6px}
+:where(.isle-ui) .map-pin[data-pin=note]{margin-top:5px}
+:where(.isle-ui) .titlebar:has(.plan-key) .soft .lucide{display:none}
+.isle.isle-inner:not(.wide) .hello p{font-size:11px;letter-spacing:-.35px}
+}
+@media(min-width:901px){
+ .isle-inner:not(.wide) .isle-stage{width:min(119%,96vh)}
+ .isle-inner .dock{width:min(calc(var(--space) - 1.6 * var(--outer)),836px)}
+ .isle.expanded .isle-sheet{--panel:calc(100% - 2 * var(--outer))}
+}
+@media(min-width:901px) and (max-width:1170px){
+ .isle{--side:354px;--outer:19px;--top:82px}
+.isle.isle-inner:not(.wide,.expanded){--panel:clamp(516px,50vw,570px)}
+ .isle-sheet{padding:21px}
+:where(.isle-ui) .dock,.isle-inner .dock{padding:7px}
+:where(.isle-ui) .dock button{font-size:12px;height:64px}
+:where(.isle-ui) .dock button span{width:32px}
+ .isle-inner .dock .extra{display:none}
+.isle-inner .dock .more{display:inline-flex}
+.isle-inner .dock button span{width:31px}
+.isle-inner .dock .add{width:34px}
+ .isle-inner:not(.wide) .hello{max-width:var(--space)}
+.isle-inner:not(.wide) h1{font-size:30px}
+:where(.isle-ui) .hello p{font-size:14px;gap:10px}
+ :where(.isle-ui) .types button{padding:0 9px;font-size:13px}
+:where(.isle-ui) .training-board{padding:21px}
+:where(.isle-ui) .titlebar h2{font-size:22px}
+.isle-inner .isle-content>.titlebar{margin-bottom:16px}
+ :where(.isle-ui) .book{padding:12px;gap:11px}
+:where(.isle-ui) .book .cover{width:41%;padding:9px 7px 7px 12px}
+:where(.isle-ui) .book .cover b{font-size:13px}
+}
+@media(min-width:901px) and (max-width:1000px){
+ :where(.isle-ui) .dock .extra{display:none}
+:where(.isle-ui) .dock .more{display:inline-flex}
+:where(.isle-ui) .dock .add{margin-inline:4px}
+.isle-inner .dock{width:calc(var(--space) - 18px)}
+.isle-inner .dock button:not(.add){height:53px}
+.isle-inner .dock button span{width:26px}
+ .isle-inner:not(.wide) .map-control{top:70%}
+.isle-inner:not(.wide) .hello{left:26px}
+}
+@media(min-width:901px) and (max-height:830px){
+ .isle{--top:74px;--outer:22px;--gap:clamp(10px,1.88vh,16px)}
+.home-sheet{padding:19px 23px}
+:where(.isle-ui) .dock{padding-block:6px}
+:where(.isle-ui) .dock button{height:65px}
+:where(.isle-ui) .dock button span{width:36px}
+ :where(.isle-ui) .tools>.glass,:where(.isle-ui) .profile{height:41px}
+:where(.isle-ui) .tools>.glass:not(.timer),:where(.isle-ui) .profile{width:41px}
+:where(.isle-ui) .hello h1{font-size:clamp(33px,3.15vw,44px)}
+:where(.isle-ui) .hello p{margin-top:6px;font-size:14px}
+.isle-inner .back{margin-bottom:10px}
+ .isle-inner:not(.wide) .isle-stage{width:min(117%,88vh)}
+.isle-inner:not(.wide) .isle-scene{top:55%}
+.isle-inner:not(.wide) .map-control{top:36%}
+ .home-sheet .titlebar h2{font-size:22px}
+.home-sheet .dates button{padding:5px 0 13px}
+.home-sheet .checkrow{min-height:36px}
+.home-sheet .rowhead{margin-bottom:4px}
+ :where(.isle-ui) .habit-row{margin-top:8px}
+:where(.isle-ui) .habit-row span{height:40px;width:40px;border-radius:15px}
+:where(.isle-ui) .habit-row button{gap:4px}
+:where(.isle-ui) .workout{min-height:98px;padding:12px 17px}
+:where(.isle-ui) .workout em{width:78px}
+:where(.isle-ui) .moodbar button[aria-label]{max-width:40px}
+ .isle-inner .isle-content>.titlebar{margin-bottom:15px}
+:where(.isle-ui) .training-board{padding:21px}
+:where(.isle-ui) .training-board h2{font-size:34px;margin:3px 0}
+:where(.isle-ui) .training-board .actions{margin-top:15px}
+:where(.isle-ui) .record-header{padding:10px 21px}
+}
+@media(min-width:901px) and (max-height:694px){
+ .isle{--top:62px;--outer:14px;--gap:10px}
+.home-sheet{padding:14px 18px}
+.home-sheet .checkrow{min-height:33px}
+.home-sheet .dates{gap:3px}
+.home-sheet .workout{min-height:88px;padding-block:7px}
+:where(.isle-ui) .habit-row{margin-top:4px}
+ .isle-inner:not(.wide) .hello .back{display:none}
+:where(.isle-ui) .hello h1,.isle-inner:not(.wide) .hello h1{font-size:27px}
+:where(.isle-ui) .hello p{font-size:13px}
+:where(.isle-ui) .hello{left:var(--outer);top:var(--top)}
+:where(.isle-ui) .isle-stage{width:min(106%,100vh)}
+:where(.isle-ui) .dock button,.isle-inner .dock button:not(.add){height:53px;font-size:11px}
+:where(.isle-ui) .dock button span,.isle-inner .dock button span{width:28px}
+:where(.isle-ui) .dock{max-width:min(90%,670px)}
+:where(.isle-ui) .map-control{top:56%}
+}
+@media(max-width:900px){
+ .isle,.isle.isle-inner,.isle.expanded{--outer:clamp(14px,4vw,29px);--top:calc(env(safe-area-inset-top) + 65px);--gap:18px;--panel:100%;--space:100%;height:auto;min-height:100dvh;overflow:clip;background:var(--pane)}
+ :where(.isle-ui) .ocean{height:clamp(592px,144vw,815px);bottom:auto}
+:where(.isle-ui) .gulls{left:58%;width:14vw;top:17%}
+:where(.isle-ui) .c1{top:29%}
+:where(.isle-ui) .c2{top:14%;left:40%}
+:where(.isle-ui) .c4{left:84%;top:21%}
+:where(.isle-ui) .c5,:where(.isle-ui) .c6{display:none}
+:where(.isle-ui) .cloud{height:2.4%}
+:where(.isle-ui) .horizon{height:7%}
+ :where(.isle-ui) .headbar{padding-top:env(safe-area-inset-top)}
+:where(.isle-ui) .isle-logo{height:36px;gap:6px}
+:where(.isle-ui) .isle-logo svg{width:36px}
+:where(.isle-ui) .isle-logo b{font-size:21px}
+:where(.isle-ui) .isle-logo em{font-size:14px}
+:where(.isle-ui) .tools{gap:9px}
+:where(.isle-ui) .tools>.glass,:where(.isle-ui) .profile,:where(.isle-ui) .menu-button{height:39px}
+:where(.isle-ui) .tools>.glass:not(.timer),:where(.isle-ui) .profile,:where(.isle-ui) .menu-button{width:39px}
+ :where(.isle-ui) .hello{top:calc(var(--top) + 5px);left:calc(var(--outer) + 5px);max-width:calc(100% - 160px)}
+:where(.isle-ui) .hello h1{font-size:clamp(25px,6.75vw,36px);letter-spacing:-.95px}
+:where(.isle-ui) .hello p{font-size:13px;gap:8px;margin-top:5px}
+:where(.isle-ui) .hello p i{width:3px;height:3px}
+ :where(.isle-ui) .isle-scene{position:relative;top:auto;transform:none;height:clamp(233px,76vw,435px);margin-top:calc(var(--top) + 72px);grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+:where(.isle-ui) .isle-stage{width:min(118vw,680px)}
+ :where(.isle-ui) .map-control{top:calc(var(--top) + 15px);left:auto;right:var(--outer);padding:4px;flex-direction:row}
+:where(.isle-ui) .map-control button{width:32px;height:32px}
+:where(.isle-ui) .map-control .lucide{width:17px}
+ :where(.isle-ui) .map-pin{height:29px;font-size:12px;padding:0 10px;gap:5px}
+:where(.isle-ui) .map-pin .lucide{width:14px}
+:where(.isle-ui) .map-pin:after{top:calc(100% + 8px);left:calc(50% - 3.5px);width:7px;height:7px}
+:where(.isle-ui) .map-pin:before{width:9px;height:9px;left:calc(50% - 4.5px);bottom:-3px}
+ .isle-inner:not(.wide) .isle-scene,.isle.isle-inner.expanded .isle-scene{display:grid;left:40%;width:60%;height:clamp(130px,35vw,202px);margin-top:var(--top);top:auto}
+.isle-inner:not(.wide) .isle-stage{width:min(114%,350px)}
+.isle-inner:not(.wide) .ocean{height:clamp(371px,79vw,520px)}
+ .isle-inner:not(.wide) .hello{display:block;top:calc(var(--top) + clamp(25px,8vw,60px));max-width:41vw}
+.isle-inner:not(.wide) .hello h1{font-size:clamp(19px,5.1vw,30px);letter-spacing:-.6px}
+.isle-inner:not(.wide) .hello p{font-size:clamp(12px,2.9vw,15px);line-height:1.55;max-width:39vw}
+ .isle-inner:not(.wide) .map-control,.isle-inner .back,:where(.isle-ui) .expand{display:none}
+:where(.isle-ui) .mobile-back{display:inline-flex}
+.isle-inner .gulls{left:42%;top:18%}
+ .wide .ocean{height:100%}
+.isle.wide .isle-scene{position:absolute;inset:0;width:100%;height:100%;margin:0}
+.isle.wide .map-control{top:auto;right:auto;bottom:calc(env(safe-area-inset-bottom) + 25px);padding:8px 17px}
+.isle.wide .map-control button{width:38px;height:38px}
+.wide .hello{max-width:92vw}
+.wide .isle-stage{width:min(122vw,99dvh)}
+ .isle-sheet{position:relative;inset:auto;border-radius:29px 29px 0 0;min-height:70vh;overflow:visible;padding:20px clamp(17px,5vw,36px) calc(env(safe-area-inset-bottom) + 114px);border:0;box-shadow:0 -6px 26px #114b630f;scrollbar-gutter:auto}
+.isle-sheet.home-sheet .isle-content{justify-content:flex-start}
+.isle-inner .isle-content>.titlebar{margin-bottom:18px}
+ :where(.isle-ui) h2{font-size:22px}
+:where(.isle-ui) .titlebar{gap:10px}
+:where(.isle-ui) .dates{gap:4px}
+.home-sheet .dates button{padding-top:5px}
+.home-sheet .checkrow{min-height:41px}
+:where(.isle-ui) .hero.workout{min-height:105px}
+:where(.isle-ui) .habit-row{margin-top:12px}
+:where(.isle-ui) .workout em{max-width:90px}
+:where(.isle-ui) .moodbar button[aria-label]{max-width:45px}
+ .isle .dock,.isle.isle-inner .dock{display:flex;position:fixed;bottom:calc(env(safe-area-inset-bottom) + 10px);left:50%;z-index:4;padding:6px 9px;gap:0;width:min(96vw,685px);background:color-mix(in srgb,var(--pane) 92%,transparent);box-shadow:0 10px 36px #132b3d29,inset 0 1px 0 #fff5,0 0 0 1px #237e9612;border-radius:25px}
+ :where(.isle-ui) .dock .more{display:inline-flex}
+:where(.isle-ui) .dock .more .lucide{margin:4px}
+:where(.isle-ui) .dock button:not(.add),.isle-inner .dock button:not(.add){height:60px;gap:3px;border-radius:17px;font-size:12px}
+:where(.isle-ui) .dock button span,.isle-inner .dock button span{width:33px}
+:where(.isle-ui) .dock .add,.isle-inner .dock .add{width:40px;margin:0 2px 0 6px;max-width:none}
+ .isle-sheet .library,.isle-sheet .journal,.isle-sheet .atlas{grid-template-columns:repeat(2,minmax(0,1fr))}
+:where(.isle-ui) .book .cover{max-width:97px}
+:where(.isle-ui) .book{min-height:156px}
+ .isle-sheet .types button{padding-inline:10px}
+:where(.isle-ui) .line{padding:14px;gap:12px}
+:where(.isle-ui) .tabs button{padding:0 12px}
+.isle-inner .isle-content>.tabs{width:100%}
+:where(.isle-ui) .task-group{padding:15px}
+:where(.isle-ui) .search input,:where(.isle-ui) .form :is(input,textarea,select){font-size:16px}
+:where(.isle-ui) .steppers input{font-size:29px}
+:where(.isle-ui) .pair>*{min-width:0}
+}
+@media(max-width:620px){
+ :where(.isle-ui) .isle-logo em,:where(.isle-ui) .menu-button,:where(.isle-ui) .dock .extra{display:none}
+:where(.isle-ui) .tools{gap:7px}
+:where(.isle-ui) .tools>.glass,:where(.isle-ui) .profile{height:35px}
+:where(.isle-ui) .tools>.glass:not(.timer),:where(.isle-ui) .profile{width:35px}
+:where(.isle-ui) .tools .timer{padding:0 6px 0 10px;gap:6px}
+:where(.isle-ui) .timer strong{font-size:14px}
+:where(.isle-ui) .timer .start{width:23px;height:23px}
+:where(.isle-ui) .tools .glass:not(.timer) .lucide{width:18px}
+:where(.isle-ui) .timer button:first-child{gap:5px}
+:where(.isle-ui) .timer button:first-child .lucide{width:16px}
+:where(.isle-ui) .profile{border-width:2px}
+ .isle-sheet .library,.isle-sheet .journal,.isle-sheet .atlas{grid-template-columns:minmax(0,1fr)}
+:where(.isle-ui) .library,:where(.isle-ui) .journal{gap:12px}
+:where(.isle-ui) .book .cover{width:99px}
+:where(.isle-ui) .book{padding:15px 20px;gap:24px}
+:where(.isle-ui) .book strong{font-size:18px}
+:where(.isle-ui) .book small{font-size:13px}
+:where(.isle-ui) .book p{font-size:13px;margin-top:10px}
+:where(.isle-ui) .book .cover small{font-size:10px}
+:where(.isle-ui) .book .cover b{font-size:12px}
+ .isle-sheet .types{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.isle-sheet .types button{padding:0;min-height:36px;font-size:13px}
+.isle-sheet .types button:nth-child(7):last-child{grid-column:span 2}
+ .isle-sheet .tabs button{font-size:13px;padding-inline:9px}
+.isle-sheet .bottom-tabs{gap:5px}
+.isle-sheet .bottom-tabs .tabs{flex:1}
+:where(.isle-ui) .training-board{padding:19px}
+:where(.isle-ui) .training-board h2{margin-block:3px}
+:where(.isle-ui) .training-board .description{width:73%}
+:where(.isle-ui) .training-board p{font-size:13px}
+:where(.isle-ui) .weight-art{top:37%;width:30%;right:5%}
+:where(.isle-ui) .training-board .actions{gap:8px}
+:where(.isle-ui) .training-board .actions>*{flex:1;padding:0 12px}
+:where(.isle-ui) .record-header{padding:13px 17px}
+:where(.isle-ui) .weekbar i{width:12px}
+ :where(.isle-ui) .line{padding:12px;gap:10px;font-size:14px}
+:where(.isle-ui) .line>i:not(.switch){width:36px;height:36px;border-radius:12px}
+:where(.isle-ui) .line>small{font-size:12px}
+:where(.isle-ui) .line .tag{padding:5px 8px}
+:where(.isle-ui) .line>.mini-bars{flex-basis:73px}
+:where(.isle-ui) .mini-bars i{min-width:4px}
+ :where(.isle-ui) .metrics{gap:7px}
+:where(.isle-ui) .metrics button{padding:14px 5px}
+:where(.isle-ui) .metrics small{font-size:12px}
+:where(.isle-ui) .metrics strong{font-size:16px}
+:where(.isle-ui) .feelings,:where(.isle-ui) .gardens{padding:16px}
+:where(.isle-ui) .feelings .graph{height:100px}
+:where(.isle-ui) .feelings small{font-size:12px}
+:where(.isle-ui) .bigicon{width:78px;margin-right:4%}
+:where(.isle-ui) .wallet{padding:21px 16px}
+:where(.isle-ui) .wallet p{font-size:13px}
+:where(.isle-ui) .wallet h2{font-size:26px}
+:where(.isle-ui) .pie b{font-size:16px}
+ :where(.isle-ui) dialog{width:calc(100vw - 24px);border-radius:24px;max-width:490px;max-height:90dvh}
+:where(.isle-ui) .isle-inside{padding:19px}
+:where(.isle-ui) .isle-inside .titlebar{margin-bottom:14px}
+:where(.isle-ui) .isle-inside h2{font-size:20px}
+:where(.isle-ui) .isle-inside .types button{padding-inline:6px;font-size:13px}
+:where(.isle-ui) .isle-inside .dial h2{font-size:43px}
+:where(.isle-ui) .isle-inside .form{gap:13px}
+:where(.isle-ui) .steppers,:where(.isle-ui) .pair{gap:10px}
+:where(.isle-ui) .steppers button{font-size:14px}
+:where(.isle-ui) .pair .form,:where(.isle-ui) .form :is(input,select,textarea){padding:10px}
+:where(.isle-ui) .isle-inside .set-tabs button{font-size:12px;padding:6px 8px}
+:where(.isle-ui) .isle-inside .actions{gap:7px}
+:where(.isle-ui) .isle-inside .actions .secondary,:where(.isle-ui) .isle-inside .actions .primary{padding:0 12px}
+:where(.isle-ui) .isle-inside .types:has(>button:first-child:nth-last-child(8)){display:grid;grid-template-columns:repeat(4,1fr)}
+}
+@media(max-width:460px){
+ :where(.isle-ui) .map-pin{height:26px;gap:4px;font-size:11px;padding-inline:8px}
+:where(.isle-ui) .map-pin .lucide{width:12px}
+:where(.isle-ui) .map-pin:after{width:6px;height:6px;top:calc(100% + 7px);left:calc(50% - 3px)}
+:where(.isle-ui) .reef{box-shadow:0 2px 0 2px #d9ffffc4,0 4px 0 7px #95fbedab,0 7px 0 11px #c2ffff7a,0 10px 27px 12px #00bcb3aa}
+ :where(.isle-ui) .dock button:not(.add),.isle-inner .dock button:not(.add){font-size:11px;height:55px;border-radius:14px}
+:where(.isle-ui) .dock button span,.isle-inner .dock button span{width:29px}
+:where(.isle-ui) .dock .more .lucide{width:23px;height:23px;margin:3px}
+:where(.isle-ui) .dock .add,.isle-inner .dock .add{width:37px}
+.isle .dock,.isle.isle-inner .dock{border-radius:22px;padding:6px}
+ :where(.isle-ui) .isle-logo svg{width:33px}
+:where(.isle-ui) .isle-logo b{font-size:20px}
+:where(.isle-ui) .task-group .rowbody{font-size:14px;gap:6px}
+:where(.isle-ui) .task-group .checkrow{gap:9px}
+:where(.isle-ui) .task-group .rowbody time{font-size:11px}
+:where(.isle-ui) .habitgrid button{min-height:51px}
+:where(.isle-ui) .checkrow .tick{width:23px;height:23px}
+}
+@media(max-width:363px){
+ :where(.isle-ui) .tools>.glass:not(.timer),:where(.isle-ui) .profile{width:31px;height:31px}
+:where(.isle-ui) .tools{gap:6px}
+:where(.isle-ui) .timer button:first-child .lucide{display:none}
+:where(.isle-ui) .tools .timer{height:31px}
+:where(.isle-ui) .isle-logo{gap:4px}
+:where(.isle-ui) .isle-logo svg{width:29px}
+:where(.isle-ui) .isle-logo b{font-size:18px}
+ :where(.isle-ui) .map-control button{width:28px;height:28px}
+:where(.isle-ui) .hello p{font-size:11px;gap:5px}
+:where(.isle-ui) .hello h1{font-size:23px}
+:where(.isle-ui) .hello{max-width:calc(100% - 127px)}
+.isle-sheet{padding-inline:14px}
+.isle-sheet .tabs button{font-size:12px;padding-inline:6px}
+:where(.isle-ui) .titlebar h2{font-size:20px}
+:where(.isle-ui) .workout em{right:20%}
+:where(.isle-ui) .moodbar{gap:3px}
+:where(.isle-ui) .moodbar h3{font-size:14px}
+:where(.isle-ui) .isle-inside{padding:15px}
+:where(.isle-ui) .isle-inside .actions .secondary{padding:0 7px}
+:where(.isle-ui) .isle-inside .types{gap:3px}
+:where(.isle-ui) .isle-inside .form select{font-size:13px}
+:where(.isle-ui) .training-board p{font-size:12px}
+:where(.isle-ui) .weight-art{width:26%;right:4%}
+:where(.isle-ui) .record-header{padding-inline:13px}
+:where(.isle-ui) .weekbar i{width:9px}
+:where(.isle-ui) .line{gap:8px}
+:where(.isle-ui) .dock .add,.isle-inner .dock .add{width:32px;margin-left:3px}
+}

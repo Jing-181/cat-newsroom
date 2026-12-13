@@ -7,6 +7,9 @@ import { confirmsWorkoutSet, freeReference, recommendedExercises } from './worko
 import { metricFields, metricSpec, derivedPace, inputMetricValue, recordUnit, treadmillGuidance } from "./workout-metrics.js";
 import WorkoutCatalog from "./workout-catalog.js";
 import { pawTrail } from "./critters.js";
+import { sticker } from './isle-art.js';
+import { trainingNames, trainingWeek, weekNames } from './isle.js';
+import { icon } from './icons.js';
 
   function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>\"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[char]));
@@ -441,7 +444,7 @@ function trendFlowHtml(entries) {
 // 不点开也能看到变化；点开是按变化大小排过的完整列表。
 // 只练过一次的动作没有可比对象，混在列表里只是一排“首次”；有可比数据时把它们收成最后一行计数。
 // exerciseIds 给了就只看这几个动作（训练页只关心今天要练的），空或没给就是全部。
-function trackedHtml(records, { exerciseIds = null } = {}) {
+function trackedHtml(records, { exerciseIds = null, open = false } = {}) {
   const digests = Workout.progressDigests(records, { exerciseIds });
   if (!digests.length) return "";
   const comparable = digests.filter(digest => digest.state !== "new");
@@ -449,7 +452,7 @@ function trackedHtml(records, { exerciseIds = null } = {}) {
   const fresh = digests.length - shown.length;
   const headline = Workout.progressHeadline(shown);
   const more = fresh > 0 ? `<p class="digest-more">另有 ${fresh} 个动作只练过一次，还比不了</p>` : "";
-  return `<details class="workout-fold"><summary><span>动作进展</span><em>${escapeHtml(headline)}</em></summary>
+  return `<details class="workout-fold"${open ? ' open' : ''}><summary><span>动作进展</span><em>${escapeHtml(headline)}</em></summary>
       <div class="exercise-digest">${shown.map(digestRowHtml).join("")}${more}</div>
     </details>`;
 }
@@ -503,23 +506,43 @@ function finalSetText(record) {
   return "";
 }
 
-// 开始卡：页面上唯一的深色块。它替掉了原来分开的「上次这一练」块和一个通栏按钮。
-// 主数字只有一个——本周已练几次；上次练了什么压成一行事实，不再各占一格。
-function startCardHtml(selectedDay, records) {
-  const last = Workout.lastSessionForDay(records, selectedDay);
-  const weekCount = Workout.sessionsThisWeek(records);
-  const exercises = last?.exercises || [];
-  const setCount = exercises.reduce((sum, item) => sum + Workout.recordedSets(item).length, 0);
-  const days = last ? Workout.daysSince(last.date) : null;
-  const gap = days == null ? "" : `<span>${days === 0 ? "今天练过" : `隔 ${days} 天`}</span>`;
-  const facts = last
-    ? `<span>上次 <b>${escapeHtml(last.date)}</b></span>${gap}<span><b>${exercises.length}</b> 个动作</span><span><b>${setCount}</b> 组</span>`
-    : `<span>这个训练日还没有记录</span>`;
-  return `<section class="workout-start-card" aria-label="开始训练">
-      <div class="start-head"><div class="start-copy"><p class="start-kicker">今天 · ${escapeHtml(dayName(selectedDay))}</p><h3>开始${escapeHtml(dayName(selectedDay))}</h3></div><div class="start-ring"><b>${weekCount}</b><span>本周已练</span></div></div>
-      <div class="start-facts">${facts}<button type="button" class="start-go" id="workout-start">开始 ›</button></div>
-      ${last ? `<button type="button" class="start-repeat" data-repeat-last>照上次练 ›</button>` : ""}
-    </section>`;
+function trainingBoard(selectedDay, last, planDay) {
+  const exercises = planDay?.exercises || last?.exercises || [];
+  const sets = exercises.reduce((sum, item) => sum + (planDay ? Number(item.sets) : Workout.recordedSets(item).length), 0);
+  const duration = !planDay && last?.duration_min ? `　${escapeHtml(last.duration_min)} 分钟` : '';
+  const facts = exercises.length ? `${planDay ? '' : '上次 '}${exercises.length} 个动作　${sets} 组${duration}` : '这个训练日还没有记录';
+  const action = planDay ? `data-plan-day="${escapeHtml(planDay.day_index)}"` : 'id="workout-start"';
+  return `<section class="training-board hero" aria-label="开始训练">
+    <div class="description"><small>今日训练　/　${escapeHtml(dayName(selectedDay))}</small><h2>${escapeHtml(trainingNames[selectedDay] || dayName(selectedDay))}</h2><p>${facts}</p></div>
+    <div class="weight-art" aria-hidden="true">${sticker('sport')}</div>
+    <div class="actions"><button type="button" class="primary" ${action}><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 2Q3 1 5 2L14 8 5 14Q3 15 3 14Z"/></svg>${planDay ? '按计划练' : '开始训练'}</button>
+    ${last ? '<button type="button" class="secondary" data-repeat-last>↻　照上次练</button>' : ''}
+    ${planDay ? '<button type="button" id="workout-start" class="secondary">自由练</button>' : ''}</div>
+  </section>`;
+}
+
+function weeklyActivity(records) {
+  const week = trainingWeek(records);
+  const bars = week.days.map((day, index) => {
+    const height = Math.min(48, 4 + Math.max(day.count * 7, day.minutes * .63));
+    return `<div title="${day.key} · ${day.count} 次 · ${day.minutes} 分钟"><i style="height:${height}px"></i><small>${weekNames[index]}</small></div>`;
+  });
+  return `<div class="record-header"><div><h3>本周 ${week.count} 次</h3><small>共 ${week.minutes} 分钟</small></div><div class="weekbar">${bars.join('')}</div></div>`;
+}
+
+function exerciseRows(selectedDay, last, planDay) {
+  const previous = !planDay && last?.exercises?.length;
+  const exercises = planDay?.exercises || (previous ? last.exercises : WorkoutCatalog.forDay(selectedDay).slice(0, 5));
+  const rows = exercises.map((item, index) => {
+    const exercise = WorkoutCatalog.exercises.find(entry => entry.id === (item.exercise_id || item.id));
+    const detail = [exercise?.bodyPart, exercise?.equipment].filter(Boolean).join(' · ');
+    const sets = planDay ? item.sets : previous ? Workout.recordedSets(item).length : null;
+    return `<button type="button" class="line" ${exercise ? `data-atlas-id="${escapeHtml(exercise.id)}"` : 'disabled'}>
+      <i class="badge" data-color="${index % 4}">${String(index + 1).padStart(2, '0')}</i>
+      <span><strong>${escapeHtml(exercise?.name || item.name)}</strong><small>${escapeHtml(detail)}</small></span>
+      ${sets ? `<b>${escapeHtml(sets)} 组</b>` : ''}${exercise ? icon('chevron', 16) : ''}</button>`;
+  });
+  return `${previous ? `<small class="routine-source">上次训练 · ${escapeHtml(last.date)}</small>` : ''}<div class="records">${rows.join('')}</div>`;
 }
 
 // 一条记录 = 账本里的一行：左日期柱，右标题 + 三个事实 + 末组，情绪词斜着盖在右上角。
@@ -564,20 +587,32 @@ function historyHtml(records) {
   const olderHtml = older.length
     ? `<details class="history-more"><summary><span>更早的 ${olderCount} 条</span><em>展开</em></summary>${older.map(renderGroup).join("")}</details>`
     : "";
-  return `${trackedHtml(records)}<div class="workout-history">${recent.map(renderGroup).join("")}${olderHtml}</div>`;
+  return `<div class="workout-history">${recent.map(renderGroup).join("")}${olderHtml}</div>`;
 }
 
-function idleHtml(selectedDay, records) {
-  // 运动偏好入口暂时下线：偏好与计划的组合方式要重新设计。实现仍留在 workout-ui.js，挂回来只需把那个按钮放回这个菜单。
-  return `<section class="workout-app workout-idle"><header class="workout-mast"><div class="workout-mast-copy"><p class="workout-kicker">Cat Life Daily · 运动</p><h2>运动健身</h2><p class="workout-mast-sub">按训练日安排今天，逐组记下重量。</p></div>
-      <div class="workout-mast-actions"><button type="button" class="workout-btn compact" data-open-atlas>运动图鉴</button><button type="button" class="workout-btn plan-menu-icon" id="workout-plan-menu" aria-label="训练计划" title="训练计划" aria-expanded="false">☰</button><div class="workout-plan-actions" hidden><button type="button" class="workout-btn primary" id="workout-plan">生成六次循环</button><button type="button" class="workout-btn" id="workout-plan-view">查看计划</button></div></div>
+function idleHtml(selectedDay, records, { planDay = null, tab = 'plan' } = {}) {
+  const last = Workout.lastSessionForDay(records, selectedDay);
+  const tabs = { plan: planDay ? '训练计划' : last?.exercises?.length ? '上次动作' : '可选动作', history: '训练历史', progress: '动作进展' };
+  const days = WorkoutCatalog.trainingDays.map(day => `<button type="button" data-day="${day.id}" class="${selectedDay === day.id ? 'chosen' : ''}" aria-pressed="${selectedDay === day.id}">${day.name}</button>`);
+  const buttons = Object.entries(tabs).map(([key, label]) => `<button type="button" class="${tab === key ? 'chosen' : ''}" data-training-tab="${key}" aria-pressed="${tab === key}">${label}</button>`);
+  return `<section class="workout-app workout-idle">
+    <div class="isle-ui">
+      <header class="titlebar">
+        <button type="button" class="mobile-back mini" data-isle-home aria-label="返回小岛">←</button><h2>训练场</h2>
+        <button type="button" class="soft" id="workout-plan-menu" aria-label="训练计划" aria-expanded="false">${icon('settings', 16)}改计划</button>
+        <button type="button" class="soft" data-open-atlas>${icon('book', 16)}运动图鉴</button>
+        <button type="button" class="mini expand" data-isle-expand aria-label="切换面板大小"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><path d="M15 3h6v6m0-6-7 7M3 15v6h6m-6 0 7-7"/></svg></button>
+        <div class="workout-plan-actions" hidden><button type="button" class="primary" id="workout-plan">生成六次循环</button><button type="button" class="secondary" id="workout-plan-view">查看计划</button></div>
       </header>
-      <div class="workout-days" role="group" aria-label="训练日">${dayButtons(selectedDay)}</div>
-      ${startCardHtml(selectedDay, records)}
-      <section class="workout-history-section"><div class="workout-panel-title">训练历史<button type="button" class="history-backfill" data-backfill>补记一条</button></div>${historyHtml(records)}</section>
-      <button type="button" class="workout-fab" data-quick-start aria-label="开始${escapeHtml(dayName(selectedDay))}"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2.5 1.6 10 6l-7.5 4.4z" fill="currentColor"/></svg><span>开始</span></button>
-      ${dialogShell()}
-    </section>`;
+      <div class="types" role="group" aria-label="训练日">${days.join('')}</div>
+      ${trainingBoard(selectedDay, last, planDay)}${weeklyActivity(records)}
+      <div class="rowhead bottom-tabs"><div class="tabs">${buttons.join('')}</div><button type="button" class="link" data-backfill>补记</button></div>
+      <section data-training-panel="plan" ${tab === 'plan' ? '' : 'hidden'}>${exerciseRows(selectedDay, last, planDay)}</section>
+    </div>
+    <section data-training-panel="history" ${tab === 'history' ? '' : 'hidden'}>${historyHtml(records)}</section>
+    <section data-training-panel="progress" ${tab === 'progress' ? '' : 'hidden'}>${trackedHtml(records, { open: true }) || '<div class="session-empty">记录训练后，在这里查看每个动作的进展。</div>'}</section>
+    ${dialogShell()}
+  </section>`;
 }
 
 function dialogShell() {
