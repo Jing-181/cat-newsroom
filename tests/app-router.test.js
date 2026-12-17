@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createMemoryHistory} from 'vue-router';
 import {createAppRouter,moduleRoutes,routerBase} from '../src/lib/app-router.js';
+import { setTimerTitle } from '../src/lib/page-title.js';
 import {hasAuthCallback,settleAuthCallback,cleanAuthCallbackUrl} from '../src/lib/route-auth.js';
 import {readFileSync} from 'node:fs';
 const make=()=>createAppRouter({history:createMemoryHistory(),componentFor:()=>({render(){return null;}})});
@@ -12,6 +13,28 @@ test('all12 named module routes, home redirect, unknown routes and real exercise
  await router.push('/exercises/not-a-real-id');assert.equal(router.currentRoute.value.params.exerciseId,'not-a-real-id');
  await router.push('/missing/path');assert.equal(router.currentRoute.value.name,'notFound');
  await router.push('/exercise-atlas');assert.equal(router.currentRoute.value.name,'exerciseAtlas');
+});
+test('猫屿标签页使用空间标题，跨页计时结束后恢复当前页', async t => {
+  const router = make();
+  // 用内存路由模拟后台计时期间的连续导航。
+  globalThis.document = { title: '' };
+  t.after(() => {
+    setTimerTitle('');
+    delete globalThis.document;
+  });
+  await router.push('/');
+  assert.equal(document.title, '猫屿 · Neko Isle');
+  await router.push('/sport');
+  assert.equal(document.title, '训练场 · 猫屿');
+  setTimerTitle('24:59 · 专注中');
+  await router.push('/note');
+  assert.equal(document.title, '24:59 · 专注中 · 猫屿');
+  setTimerTitle('');
+  assert.equal(document.title, '随记 · 猫屿');
+  await router.push('/exercises/pull_up');
+  assert.equal(document.title, '引体向上 · 运动图鉴 · 猫屿');
+  await router.push('/exercises');
+  assert.equal(document.title, '运动图鉴 · 猫屿');
 });
 test('browser history semantics and filter query preserved across detail/list and back',async()=>{
  const router=make();await router.push('/exercises?q=肩&equipment=哑铃');await router.push({name:'exerciseAtlas',params:{exerciseId:'dumbbell_shoulder_press'},query:router.currentRoute.value.query});

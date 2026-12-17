@@ -21,8 +21,10 @@ const seedSession = (slot, { title, training_day, days, duration_min, note, exer
 
 export const CONFIG = {
   storageKey: "cat-newsroom-data-v2",   // 桌面与手机版共享数据
-  owner: "猫咪生活报",                  // 侧栏顶部标题
-  slogan: "Cat Life Daily",
+  // 顶栏分开展示中英文名，首页标题和版本信息共用全称。
+  owner: "猫屿",
+  slogan: "Neko Isle",
+  get siteTitle() { return `${this.owner} · ${this.slogan}`; },
   // 应用版本：首页可显示，个人配置页可控制显示与否（发布新功能时手动 bump）
   APP_VERSION: "2.28.0",
 

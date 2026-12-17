@@ -212,6 +212,6 @@ onBeforeUnmount(() => { mounted = false; unsubscribe?.(); clearInterval(timer); 
     </template>
     <details class="home-training" v-if="order.includes('goals')"><summary>训练明细与计划进度</summary><div v-html="trainingHTML" @click="event => event.target.closest('[data-open]') && go('sport')"></div></details>
     <details class="weather-details"><summary>天气与插画</summary><WeatherMasthead @weather="weather = $event" /></details>
-    <div v-if="getData().__homeVersionVisible !== false" class="home-ver">猫屿 · Neko Isle · v{{ CONFIG.APP_VERSION }}</div>
+    <div v-if="getData().__homeVersionVisible !== false" class="home-ver">{{ CONFIG.siteTitle }} · v{{ CONFIG.APP_VERSION }}</div>
   </div>
 </template>

@@ -1,7 +1,54 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <circle cx="32" cy="32" r="30" fill="#f3ecd9"/>
-  <ellipse cx="17" cy="27" rx="6.5" ry="8.5" fill="#3a2e20"/>
-  <ellipse cx="32" cy="21" rx="6.5" ry="8.5" fill="#3a2e20"/>
-  <ellipse cx="47" cy="27" rx="6.5" ry="8.5" fill="#3a2e20"/>
-  <path d="M32 31 C23.5 31 19 36.5 19 43.5 C19 50.5 25 55 32 55 C39 55 45 50.5 45 43.5 C45 36.5 40.5 31 32 31 Z" fill="#3a2e20"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>猫屿 · Neko Isle</title>
+  <!-- 小图加粗轮廓，最小尺寸省略容易粘连的眼睛。 -->
+  <style>
+    .small, .tiny { display: none; }
+    @media (max-width: 48px) {
+      .full { display: none; }
+      .small { display: block; }
+    }
+    @media (max-width: 20px) {
+      .small { display: none; }
+      .tiny { display: block; }
+    }
+  </style>
+  <rect width="512" height="512" rx="116" fill="#fff9ec"/>
+  <g fill="none" stroke="#12354b" stroke-linecap="round" stroke-linejoin="round">
+    <!-- 猫背勾出岛岸，尾巴顺着水纹收拢。 -->
+    <g class="full" stroke-width="13">
+      <path fill="#ff892f" stroke="none" d="M97 161A54 54 0 1 1 200 126Q144 126 97 161Z"/>
+      <path d="M231 230Q204 195 233 151
+        C231 121 235 77 244 76C252 75 278 100 298 129Q323 125 351 133
+        C376 111 407 91 414 96C420 100 424 138 412 172
+        C494 257 459 380 349 421C274 449 162 448 161 420
+        C160 389 270 410 345 319C409 241 454 362 349 421"/>
+      <g stroke="none" fill="#12354b">
+        <path d="M216 143C91 134 -5 251 68 329C16 236 125 151 216 143Z"/>
+        <path d="M157 237C241 227 311 261 340 324L350 316C315 239 220 204 157 237Z"/>
+        <path d="M243 182Q257 201 281 208C265 216 244 205 243 182ZM306 221Q333 238 364 232C349 249 317 243 306 221Z"/>
+      </g>
+      <g stroke="none" fill="#008f91">
+        <path d="M41 349C123 347 125 299 214 334Q247 346 281 334C209 380 174 316 112 344Q69 361 41 349Z"/>
+        <path d="M101 375C144 372 161 341 214 365C164 355 145 394 101 375Z"/>
+      </g>
+    </g>
+
+    <g class="small" transform="scale(16)" stroke-width="1.6">
+      <path stroke="none" fill="#ff892f" d="M5 9.3A3.6 3.6 0 1 1 11.85 6.7Q7.5 7.4 5 9.3Z"/>
+      <path d="M4 19.8C.4 14 6 9.8 12 9
+        M14.3 14Q12.5 11.5 14.35 9Q14 6.3 15 3.8Q17 5 18.75 7.4Q20.2 7.1 22 7.7
+        Q24.2 5.8 26.6 5.3Q27.1 7.4 26.2 10.4C31.6 15.7 29 24.8 21.5 26.8
+        C17 28 10 27.75 10 26.3C10 24 17 26 22 19.8C25.8 15.25 28 23.5 22.5 26.5M10.5 14.7Q18 13 21.7 20"/>
+      <path stroke-width="1.15" d="M15.8 11.4Q16.5 12.3 17.6 12.4M20 13.6Q21.1 14.6 22.8 14.2"/>
+      <path stroke="#008f91" d="M3.5 22.8C8 22.8 9 19.3 16.5 21.4"/>
+    </g>
+
+    <g class="tiny" transform="scale(16)" stroke-width="2.5">
+      <circle fill="#ff892f" stroke="none" cx="7.4" cy="5.8" r="3.4"/>
+      <path d="M3.4 18Q3.4 11 11 11
+        M14 14Q12 10 15 3L19 7L23 7.5L27 5L26.5 11
+        C35 23 20 32 8 27C23 24 22 15 11 15M21 20Q27 15 26 24"/>
+      <path stroke="#008f91" d="M3 23Q8 20 14 21"/>
+    </g>
+  </g>
 </svg>

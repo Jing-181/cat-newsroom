@@ -3,6 +3,7 @@
 // ESM 模块：import Pomodoro from "./pomodoro-view.js"（src/lib/pomodoro.js 就是唯一调用方）。
 // 命名带 -view，是为了和同域的控制器 src/lib/pomodoro.js 区分开。
 import AppDialog from "./app-dialog.js";
+import { setTimerTitle } from "./page-title.js";
 
 const RUNTIME_KEY = "cat-newsroom-pomodoro-runtime-v1";
 const COMPLETED_KEY = "cat-newsroom-pomodoro-completed-v1";
@@ -57,7 +58,6 @@ function readJson(storage, key, fallback) {
 
 function mount(options = {}) {
   const storage = options.storage || window.localStorage;
-  const originalTitle = document.title;
   let state = readJson(storage, RUNTIME_KEY, null);
   let timer = null;
   let completing = false;
@@ -112,7 +112,6 @@ function mount(options = {}) {
   function hide() {
     overlay.classList.remove("show");
     document.body.classList.remove("pomodoro-active");
-    document.title = originalTitle;
   }
 
   async function complete() {
@@ -134,6 +133,7 @@ function mount(options = {}) {
 
   function render() {
     if (!state) {
+      setTimerTitle("");
       options.onState?.(null);
       return;
     }
@@ -145,7 +145,7 @@ function mount(options = {}) {
     titleEl.textContent = state.focusRecord?.title || (state.phase === "break" ? "放松一下，准备下一轮" : "把注意力留给此刻");
     toggleEl.textContent = state.status === "paused" ? "继续" : "暂停";
     ringEl.style.setProperty("--focus-progress", `${Math.round(progress(state) * 360)}deg`);
-    document.title = `${formatTime(remain)} · ${phaseName}中`;
+    setTimerTitle(`${timeEl.textContent} · ${statusEl.textContent}`);
     options.onState?.({ ...state, remain });
     if (remain <= 0) complete();
   }

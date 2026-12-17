@@ -2,6 +2,7 @@
 import { computed, ref, watch, provide, onMounted, onBeforeUnmount } from 'vue';
 import { ArrowLeft, ChartSpline, Compass, EyeOff, History, LayoutGrid, MapPin, Maximize, Maximize2, Minimize, Minimize2, Moon, Pause, Play, Plus, Search, Sun, Timer } from 'lucide-vue-next';
 import { useRoute } from 'vue-router';
+import { CONFIG } from '../lib/config.js';
 import { getData, subscribe } from '../lib/store.js';
 import { sticker } from '../lib/isle-art.js';
 import { desktopDock, mobileDock, spaceByKey, spaceSummary } from '../lib/isle.js';
@@ -104,9 +105,9 @@ onBeforeUnmount(() => {
       <IsleScene ref="scene" :page="page" :motion="motion" :night="night" :flowers="flowers" :focus="pomo.running" @navigate="go" />
       <header class="headbar">
         <div class="lefthead">
-          <button class="isle-logo" @click="go('home')" aria-label="猫屿首页">
+          <button class="isle-logo" @click="go('home')" :aria-label="CONFIG.owner + '首页'">
             <svg viewBox="0 0 52 44" width="48" height="42" fill="currentColor" aria-hidden="true"><path d="M3 26C3 16 6 7 8 3Q10 0 17 6L20 9Q26 8 32 9L40 3Q44 0 45 7L49 24Q50 33 43 34Q38 34 34 31Q26 37 18 31Q11 35 6 33Q3 32 3 26"/><path d="M5 39Q11 43 18 38Q26 43 34 38Q41 43 48 39" stroke="currentColor" stroke-width="4" stroke-linecap="round" fill="none"/><path d="M16 20V23M36 20V23M22 24Q24 27 26 24Q28 27 30 24" stroke="white" stroke-width="3" stroke-linecap="round" fill="none"/></svg>
-            <b>猫屿</b><em>Neko Isle</em>
+            <b>{{ CONFIG.owner }}</b><em>{{ CONFIG.slogan }}</em>
           </button>
           <button class="menu-button" @click="menu.open('menu')" aria-label="所有空间"><LayoutGrid :size="19" /></button>
         </div>

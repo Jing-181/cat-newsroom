@@ -1,20 +1,23 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
+import { spaceByKey } from './isle.js';
+import { setPageTitle } from './page-title.js';
 import { exercises } from './workout-catalog.js';
+
+// 路由和面板共用空间名，保留原有的 [名称, 路径, 标题, 组件] 结构。
 export const moduleRoutes = [
-  ['home','/home','首页',()=>import('../modules/home/HomeView.vue')],
-  // 时间线是聚合视图，不新增同步模块。
-  ['timeline','/timeline','生活时间线',()=>import('../modules/timeline/TimelineView.vue')],
-  ['insight','/insight','洞察复盘',()=>import('../modules/insight/InsightView.vue')],
-  ['todo','/todo','待办',()=>import('../modules/todo/TodoView.vue')],
-  ['checkin','/checkin','习惯打卡',()=>import('../modules/checkin/CheckinView.vue')],
-  ['read','/read','阅读进度',()=>import('../modules/read/ReadView.vue')],
-  ['sport','/sport','运动健身',()=>import('../modules/workout/SportView.vue')],
-  ['money','/money','记账',()=>import('../modules/money/MoneyView.vue')],
-  ['note','/note','日记',()=>import('../modules/note/NoteView.vue')],
-  ['hot','/hot','今日收藏',()=>import('../modules/hot/HotView.vue')],
-  ['settings','/settings','个人配置',()=>import('../modules/settings/SettingsView.vue')],
-  ['exerciseAtlas','/exercises/:exerciseId?','运动总览',()=>import('../modules/workout/ExerciseAtlasView.vue')],
-];
+  ['home', '/home', () => import('../modules/home/HomeView.vue')],
+  ['timeline', '/timeline', () => import('../modules/timeline/TimelineView.vue')],
+  ['insight', '/insight', () => import('../modules/insight/InsightView.vue')],
+  ['todo', '/todo', () => import('../modules/todo/TodoView.vue')],
+  ['checkin', '/checkin', () => import('../modules/checkin/CheckinView.vue')],
+  ['read', '/read', () => import('../modules/read/ReadView.vue')],
+  ['sport', '/sport', () => import('../modules/workout/SportView.vue')],
+  ['money', '/money', () => import('../modules/money/MoneyView.vue')],
+  ['note', '/note', () => import('../modules/note/NoteView.vue')],
+  ['hot', '/hot', () => import('../modules/hot/HotView.vue')],
+  ['settings', '/settings', () => import('../modules/settings/SettingsView.vue')],
+  ['exerciseAtlas', '/exercises/:exerciseId?', () => import('../modules/workout/ExerciseAtlasView.vue')],
+].map(([name, path, component]) => [name, path, spaceByKey[name].title, component]);
 export function routerBase(base, location) {
   // Vite currently emits './'; resolve against the document rather than creating /./# links.
   return new URL(base || './', location.href).pathname;
@@ -30,11 +33,13 @@ export function createAppRouter({ history, componentFor } = {}) {
     ],
     scrollBehavior(to,from,saved) { return saved || (to.name===from.name ? false : {left:0,top:0}); },
   });
-  router.beforeEach(to=>{
-    // Keep invalid IDs on an honest in-view not-found state; never substitute another exercise.
-    const exercise=to.name==='exerciseAtlas'&&exercises.find(e=>e.id===to.params.exerciseId);
-    to.meta.title=to.name==='exerciseAtlas' && to.params.exerciseId && !exercise ? '动作不存在' : exercise?`${exercise.name} · 运动总览`:moduleRoutes.find(([name])=>name===to.name)?.[2]||'页面不存在';
+  router.beforeEach(to => {
+    if (to.name !== 'exerciseAtlas' || !to.params.exerciseId) return;
+    const exercise = exercises.find(item => item.id === to.params.exerciseId);
+    to.meta.title = exercise ? `${exercise.name} · ${to.meta.title}` : '动作不存在';
   });
-  router.afterEach((to,from,failure)=>{if(!failure&&typeof document!=='undefined')document.title=`${to.meta.title} · 猫咪生活报`;});
+  router.afterEach((to, from, failure) => {
+    if (!failure) setPageTitle(to.name === 'home' ? '' : to.meta.title);
+  });
   return router;
 }

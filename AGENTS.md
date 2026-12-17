@@ -1,11 +1,11 @@
-# cat-newsroom · 私人工作台
+# 猫屿 · Neko Isle（cat-newsroom）
 
 给 Jing 和 AI 助手看的项目地图。动手之前先读完这一页。
-这是**私人生活工作台**（猫主子的生活报），不是工作项目台；工作项目在 `/Users/hugecore/project`，两条线互不合并。
+这是 Jing 的**私人生活工作台**。工作项目在 `/Users/hugecore/project`，两个工作区独立维护。
 
 ## 这是什么
 
-猫咪生活报（Cat Life Daily）：一个单人用的生活工作台。十个模块——首页概览、洞察周报、待办、习惯打卡、阅读进度、运动健身、记账、日记、今日收藏、设置；另有生活时间线聚合页与运动图鉴。
+猫屿（Neko Isle）有十个模块，包括首页、洞察周报、事项、习惯、阅读、训练场、账本、随记、收藏和设置，另有生活时间线聚合页与运动图鉴。
 
 训练周复盘是只读展示：数据由 Hana 的定时任务每周一 07:30 写入 Supabase，前端读只读视图 `training_reports_feed`，不在浏览器里生成。
 只有 Jing 一个用户。数据存浏览器 localStorage，可选经 Supabase 跨设备同步。
@@ -62,16 +62,16 @@ Vite 6 的 host 校验允许 IP 字面量，所以手机用 `http://192.168.x.x:
 
 ## 构建副本的坑
 
-`scripts/copy-supabase-sync.mjs` 在 `predev:vue` / `prebuild` 时只把**运行期真的会按 URL 取**的 5 项拷进
+`scripts/copy-supabase-sync.mjs` 在 `predev:vue` / `prebuild` 时把运行时按 URL 加载的文件拷进
 `src/public/`：`supabase-sync.js` → `js/supabase-sync.js`、`js/sync-hooks.js`、`workbench-desktop.html`、
-`workbench-mobile.html`、`assets/`（`src/App.vue` 的默认头像走 `/assets/avatar.jpg`）。
+`workbench-mobile.html`、`favicon.svg`、`favicon.png`、`apple-touch-icon.png` 和 `assets/`。
 再由 Vite 原样输出到 `dist/`。
 
 应用自己的 `css/` 与 `js/` 由 Vite 直接从源码树取（`src/styles.css` @import、`src/main.js` 副作用 import），
 **不再往里拷副本**——之前源文件与副本并存，出现过“改了根文件、页面读的却是旧副本”的坑。
 
 - 改样式/脚本请改根目录的 `css/`、`src/lib/`、`src/*.css`（`js/` 下只剩同步层三个脚本）。
-- **绝不直接改 `src/public/` 里的东西**，下次构建会被覆盖；它现在只剩上面那 5 项。
+- **绝不直接改 `src/public/` 里的东西**，下次构建会被覆盖。站点图标请改仓库根目录的源文件。
 - `workbench-desktop.html` / `workbench-mobile.html` 已退役，只剩跳转壳；真实设备切换由 `src/responsive.css` 的 820px 断点完成。
 
 ## 数据与同步

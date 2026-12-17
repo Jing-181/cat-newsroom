@@ -2,6 +2,7 @@
 // 首页三人合席，导航栏只留一枚角标；角色卡使用原生 dialog 管理焦点。
 import { computed, ref, nextTick, onBeforeUnmount, useId } from 'vue';
 import AssistantPortrait from './AssistantPortrait.vue';
+import { CONFIG } from '../lib/config.js';
 import { ASSISTANTS, assistantForModule } from '../lib/assistants.js';
 const props = defineProps({ module: { type: String, default: 'home' }, compact: Boolean, toolbar: Boolean });
 const emit = defineEmits(['navigate']);
@@ -34,7 +35,7 @@ onBeforeUnmount(close);
     <button v-else type="button" class="assistant-badge" :aria-label="`认识${current.name}，打开助手编辑部`" @click="open(current)"><AssistantPortrait :key="current.id" :person="current.id" /><span v-if="!toolbar">{{ current.name }}</span><span v-if="!toolbar" aria-hidden="true">↗</span></button>
     <dialog ref="dialog" class="assistant-dialog" :aria-labelledby="titleId" @click="backdrop" @close="opened = false">
       <template v-if="opened">
-        <header><span class="life-caption">猫咪生活报 · 助手编辑部</span><button type="button" class="assistant-close" aria-label="关闭角色介绍" autofocus @click="close">×</button></header>
+        <header><span class="life-caption">{{ CONFIG.owner }} · 助手编辑部</span><button type="button" class="assistant-close" aria-label="关闭角色介绍" autofocus @click="close">×</button></header>
         <div class="assistant-tabs" aria-label="选择助手"><button v-for="person in ASSISTANTS" :key="person.id" type="button" :aria-pressed="selected.id === person.id" @click="selected = person">{{ person.name }}</button></div>
         <div class="assistant-profile"><AssistantPortrait :key="selected.id" :person="selected.id" :replay="replay" /><div><p class="life-caption">{{ selected.role }}</p><h2 :id="titleId">{{ selected.name }}</h2><button class="life-link assistant-replay" type="button" @click="replay++">再看一次表情 ↻</button></div></div>
         <blockquote>“{{ selected.quote }}”</blockquote><p class="assistant-description">{{ selected.description }}</p>
