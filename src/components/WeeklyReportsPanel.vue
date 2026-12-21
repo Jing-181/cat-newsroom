@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { Activity, Newspaper } from 'lucide-vue-next';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
@@ -10,7 +10,7 @@ const kinds = [
   { key: 'fitness-review', label: '周运动复盘', icon: Activity },
 ];
 const kind = ref(kinds[0].key), week = ref(''), refresh = ref(0);
-const reports = ref([]), state = ref('loading');
+const reports = ref([]), state = ref('loading'), errorMessage = ref('');
 const current = computed(() => reports.value.find(report => report.week_start === week.value));
 
 // Only document markup survives. In particular, reports cannot load remote media or execute HTML.
@@ -26,16 +26,26 @@ watch([kind, refresh], async ([selected], _previous, cleanup) => {
   reports.value = [];
   week.value = '';
   state.value = 'loading';
+  errorMessage.value = '';
   try {
     const rows = await window.fetchPrivateWeeklyReports(selected, controller.signal);
     if (controller.signal.aborted) return;
     reports.value = rows || [];
     week.value = reports.value[0]?.week_start || '';
     state.value = !rows ? 'login' : rows.length ? 'ready' : 'empty';
-  } catch {
-    if (!controller.signal.aborted) state.value = 'error';
+  } catch (error) {
+    if (!controller.signal.aborted) {
+      state.value = 'error';
+      errorMessage.value = /401|JWT|token|auth/i.test(String(error?.message || error))
+        ? '登录状态已失效，请重新登录后再读周报。'
+        : '周报暂时读不到，请稍后重试。';
+    }
   }
 }, { immediate: true });
+
+const onAuthChanged = () => { refresh.value += 1; };
+window.addEventListener('cat-newsroom:auth-changed', onAuthChanged);
+onBeforeUnmount(() => window.removeEventListener('cat-newsroom:auth-changed', onAuthChanged));
 </script>
 
 <template>
@@ -60,7 +70,7 @@ watch([kind, refresh], async ([selected], _previous, cleanup) => {
     <div v-else class="archive-status" role="status">
       <p v-if="state === 'loading'">正在读取周报…</p>
       <template v-else-if="state === 'login'"><p>周报仅本人可见。</p><button type="button" class="shared-btn" @click="openAuthModal('login')">登录查看</button></template>
-      <template v-else-if="state === 'error'"><p>周报暂时读不到。</p><button type="button" class="shared-btn" @click="refresh++">重新读取</button></template>
+      <template v-else-if="state === 'error'"><p>{{ errorMessage }}</p><button type="button" class="shared-btn" @click="refresh++">重新读取</button></template>
       <p v-else>还没有这类周报。</p>
     </div>
   </section>

@@ -169,6 +169,7 @@ function attachBusinessAuthListener(client, generation) {
         const userChanged = !currentUser || currentUser.id !== session.user.id;
         currentUser = session.user;
         if (!session.user.is_anonymous) markRealAccount(session.user.id);
+        window.dispatchEvent?.(new CustomEvent('cat-newsroom:auth-changed'));
         if (userChanged) setupRealtime();
         updateSyncIndicator();
         if (typeof window.updateAuthUI === "function") window.updateAuthUI();
@@ -832,17 +833,33 @@ async function generateWorkoutPlan(options = {}) {
 
 // 同一账号的只读周报，不参与记录同步或离线缓存。
 async function fetchPrivateWeeklyReports(kind, signal) {
-  if (!currentUser && !signal?.aborted) await initSupabase({ restoreAccountOnly: true });
-  const owner = currentUser;
-  if (!owner || owner.is_anonymous || !sb) return null;
-  let query = sb.from('private_weekly_reports')
-    .select('week_start,week_end,markdown').eq('user_id', owner.id).eq('kind', kind)
-    .order('week_start', { ascending: false });
-  if (signal) query = query.abortSignal(signal);
-  const { data: reports, error } = await query;
-  if (signal?.aborted || !activeAccount(owner.id)) return null;
-  if (error) throw error;
-  return reports;
+  if (!sb && !signal?.aborted) await initSupabase({ restoreAccountOnly: true });
+  if (!sb || signal?.aborted) return null;
+
+  const read = async () => {
+    const { data: { session }, error: sessionError } = await sb.auth.getSession();
+    if (sessionError) throw sessionError;
+    const owner = session?.user;
+    if (!owner || owner.is_anonymous) return null;
+    currentUser = owner;
+    let query = sb.from('private_weekly_reports')
+      .select('week_start,week_end,markdown').eq('user_id', owner.id).eq('kind', kind)
+      .order('week_start', { ascending: false });
+    if (signal) query = query.abortSignal(signal);
+    const { data: reports, error } = await query;
+    if (signal?.aborted || !activeAccount(owner.id)) return null;
+    if (error) throw error;
+    return reports;
+  };
+
+  try {
+    return await read();
+  } catch (error) {
+    if (signal?.aborted || !/401|JWT|token|auth/i.test(String(error?.message || error))) throw error;
+    const { error: refreshError } = await sb.auth.refreshSession();
+    if (refreshError) throw error;
+    return read();
+  }
 }
 
 // 读取用户网站配置（当前：首页排序 home_order）
