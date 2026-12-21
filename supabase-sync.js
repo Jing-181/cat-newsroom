@@ -830,6 +830,21 @@ async function generateWorkoutPlan(options = {}) {
   return ApiClient.requestJson({ url: `${SUPABASE_CONFIG.url}/functions/v1/generate-workout-plan`, headers, body: options, timeoutMs: 50000 });
 }
 
+// 同一账号的只读周报，不参与记录同步或离线缓存。
+async function fetchPrivateWeeklyReports(kind, signal) {
+  if (!currentUser && !signal?.aborted) await initSupabase({ restoreAccountOnly: true });
+  const owner = currentUser;
+  if (!owner || owner.is_anonymous || !sb) return null;
+  let query = sb.from('private_weekly_reports')
+    .select('week_start,week_end,markdown').eq('user_id', owner.id).eq('kind', kind)
+    .order('week_start', { ascending: false });
+  if (signal) query = query.abortSignal(signal);
+  const { data: reports, error } = await query;
+  if (signal?.aborted || !activeAccount(owner.id)) return null;
+  if (error) throw error;
+  return reports;
+}
+
 // 读取用户网站配置（当前：首页排序 home_order）
 async function fetchUserSettings() {
   if (!sb || !currentUser) return null;

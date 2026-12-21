@@ -13,7 +13,7 @@
 - H5 快捷动作使用弹窗集中选择，整张动作卡可点击添加；训练保存栏针对窄屏重新排版。
 - 旧版运动目标继续兼容展示；新训练以 Session 形式保存和同步。
 - 训练计划：本地规则引擎生成"2 轮 × 3 天推拉腿（PPL）"计划，点击计划日自动创建训练记录，保存后标记完成；渐进超负荷规则见 [生成原理](docs/workout-plan-generation-principles.md)。
-- 训练周复盘从云端只读视图 `training_reports_feed` 读取（每周一 07:30 由定时任务写入），前端只渲染、不生成；支持往期切换与导出 Markdown。
+- 阅读屋下新增私人「周报」入口，按期查看「周一全览」和「周运动复盘」两个栏目。内容由 Hanako 周一任务写入私有表 `private_weekly_reports`，前端只渲染本人正式账号的数据，不保留独立的训练周复盘入口。
 - 记录卡片支持标准、大图、引文三种样式；图片可上传到 Supabase Storage、粘贴外链，或使用内置默认配图。
 
 ## 产品与设计基线
@@ -91,6 +91,8 @@ const SUPABASE_CONFIG = {
 
 Publishable/anon key 可放在前端，并由 RLS 限制数据访问；不要把 `service_role` key 写入仓库或前端代码。
 
+需要通过 agent 或脚本补运动记录时，见 [Agent 数据录入](docs/agent-data-entry.md)。首次登录只在终端隐藏输入密码，后续写入复用本机保存的刷新会话。
+
 卡片图片上传使用 `card-images` Storage bucket。SQL 脚本会创建公开读取桶，并限制正式登录用户只能写入自己 `userId/模块/记录/文件名` 目录；匿名会话仍可使用默认配图，但不能上传图片。若线上提示 `Bucket not found`，请在 Supabase SQL Editor 执行 [修复迁移](supabase/migrations/20260907000000_repair_card_images_storage.sql)，或使用 `supabase db push` 部署迁移后再重试。
 
 ### AI 功能
@@ -106,7 +108,7 @@ supabase functions deploy generate-workout-plan
 
 在 Edge Function Secrets 中配置 `AIXLUV_API_KEY`，可选配置 `AIXLUV_MODEL`。AI 密钥只存在服务端。
 
-训练周复盘不再由前端 Edge Function 生成：写入方是 Hana 的定时任务（每周一 07:30），结果 upsert 到 `training_reports`，前端通过只读视图 `training_reports_feed` 读取。旧的 `generate-weekly-report` 已下线。
+周报不由前端 Edge Function 生成：写入方是 Hanako 的周一任务，先把正式 Markdown 归档到私有 workspace 仓，再 upsert 到 `private_weekly_reports`。前端通过当前登录账号读取这张私有表，训练内容作为「周运动复盘」栏目展示。旧的 `training_reports_feed` 读取权限和独立训练周复盘入口均已停用。
 
 ## 本地天气审图
 
@@ -151,6 +153,6 @@ supabase functions deploy generate-workout-plan
 - `workbench_records` 按记录存储各模块 JSONB 数据，训练 Session 也是其中一条记录。
 - `workbench_meta` 存储头像、番茄统计和趋势数据；番茄运行倒计时只保存在本机。
 - `weekly_reports` 保留旧的 AI 生活报历史数据（前端与生成函数已下线，不再写入）。
-- `training_reports` 存训练周复盘（`payload` 结构化结果 + `markdown` 归档原文），`training_reports_feed` 是对 anon 开放的只读视图。
+- `private_weekly_reports` 存私人周报（`kind` 区分 `monday-brief` 和 `fitness-review`，`payload` 只保留训练展示字段）；RLS 只允许本人正式账号读取和写入。
 - `card-images` 公开读取图片文件；写入、替换和删除均按用户目录隔离，并要求正式账号。
 - 所有表使用 RLS 按 `auth.uid()` 隔离，匿名用户也拥有独立用户 ID。

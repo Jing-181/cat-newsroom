@@ -1,12 +1,11 @@
 <script setup>
-// 洞察复盘：各模块进展一览 + 本周状态录入 + 训练周复盘（与首页共用同一份云端数据）
+// 洞察复盘保留模块概况与状态录入，周报统一进入阅读屋。
 import { ref, onMounted, onBeforeUnmount } from "vue";
 import { CONFIG } from "../../lib/config.js";
 import { icon } from "../../lib/icons.js";
 import { today, dateStr, avgProgress, trendSVG } from "../../lib/utils.js";
 import Workout from "../../lib/workout.js";
 import { getData, subscribe } from "../../lib/store.js";
-import { trainingReviewSlotHTML, initTrainingReview } from "../../lib/training-review.js";
 import { readTrend, trendCellsHTML, wireTrendCells, refreshTrendCells, nonTrendSnapshot } from "../../lib/week-state.js";
 
 const emit = defineEmits(["navigate"]);
@@ -49,8 +48,6 @@ function render() {
   renderedNonTrend = nonTrendSnapshot();
   root.value.querySelectorAll("[data-open]").forEach(el => el.onclick = () => emit("navigate", el.dataset.open));
   wireTrendCells(root.value, { onUpdate: refreshTrend });
-  root.value.insertAdjacentHTML("beforeend", trainingReviewSlotHTML());
-  initTrainingReview(root.value);
 }
 
 let unsub = null;

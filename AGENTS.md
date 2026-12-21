@@ -7,7 +7,7 @@
 
 猫屿（Neko Isle）有十个模块，包括首页、洞察周报、事项、习惯、阅读、训练场、账本、随记、收藏和设置，另有生活时间线聚合页与运动图鉴。
 
-训练周复盘是只读展示：数据由 Hana 的定时任务每周一 07:30 写入 Supabase，前端读只读视图 `training_reports_feed`，不在浏览器里生成。
+周报归档放在阅读屋的「周报」入口，包含「周一全览」和其中的「周运动复盘」两个栏目。数据由 Hanako 的周一任务写入私有表 `private_weekly_reports`，前端只读取本人正式账号的数据，不在浏览器里生成，也不保留独立的训练周复盘入口。
 只有 Jing 一个用户。数据存浏览器 localStorage，可选经 Supabase 跨设备同步。
 
 ## 跑起来
@@ -82,6 +82,12 @@ Vite 6 的 host 校验允许 IP 字面量，所以手机用 `http://192.168.x.x:
 - 同步：`supabase-sync.js` 负责认证与记录同步；AI 相关的 Edge Function 只剩 `generate-daily-copy` 与 `generate-workout-plan`；`src/main.js` 里把 `onSyncReady` / `onRemoteUpdate` 桥接到 `src/lib/store.js`。
 - 版本号：`src/lib/config.js` 的 `CONFIG.APP_VERSION`，发布新功能时手动 bump。
 
+## Agent 数据录入
+
+需要不经过页面直接补录运动时，先运行 `npm run agent:help` 查看命令。首次登录用 `npm run agent:login -- --email <账号>` 在终端隐藏输入密码，会话保存到 `~/.config/cat-newsroom/agent-session.json`；不要把密码或 token 发到聊天、写进代码或提交仓库。
+
+`npm run agent:workout` 接受精简运动 JSON 或完整 `workout_session` v2，复用现有 Supabase 账号、`workbench_records` 和同步协议。输入格式、登录态与行为边界见 `docs/agent-data-entry.md`，心率等私人原始数据放在 Git 忽略的 `.artifacts/` 下。
+
 ## 硬约束（改代码前先确认没踩线）
 
 来自 `docs/任务表.md` 的执行约束：
@@ -111,6 +117,7 @@ token 在 `css/theme.css`：颜色（`--page-bg` `--surface-*` `--text*` `--acce
 ## 文档索引
 
 - `docs/任务表.md` — 当前排期与执行约束（最该先看）
+- `docs/agent-data-entry.md` — agent 直接补录运动、登录态与 CLI 用法
 - `docs/home-life-batch-2026-11.md` — 首页减负、随手记与生活时间线的实现边界和验收
 - `docs/design-system.md` — 视觉规范正本（颜色 / 字体 / 圆角 / 阴影 / 动效 token）
 - `docs/motion-system.md` — 动作动画系统（分层、姿势契约、加动作与换项目的步骤）；实物入口 `/preview/motion.html`

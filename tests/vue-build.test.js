@@ -95,8 +95,8 @@ test("低频模块继续接入通用引擎，事项与随记采用专用视图",
   for (const key of ["checkin", "read", "money", "hot"]) {
     const name = `${key[0].toUpperCase()}${key.slice(1)}View.vue`;
     const component = read(`src/modules/${key}/${name}`);
-    assert.match(component, /import ModuleView from "\.\.\/\.\.\/components\/ModuleView\.vue"/);
-    assert.match(component, new RegExp(`<ModuleView module-key="${key}"`));
+    assert.match(component, /import ModuleView from ['"]\.\.\/\.\.\/components\/ModuleView\.vue['"]/);
+    assert.match(component, new RegExp(`<ModuleView(?:\\s+v-else)?\\s+module-key="${key}"`));
   }
 });
 
@@ -113,14 +113,13 @@ test("运动组件复用 WorkoutUI，并通过 store.js 读写同一数据键", 
   assert.match(store, /window\.syncDelete\(\{ moduleKey, recordId \}\)/);
 });
 
-test("首页与洞察接入训练周复盘槽，共享层含编辑/复盘/番茄钟", () => {
+test("周报入口归入阅读屋，共享层保留编辑与番茄钟", () => {
   const home = read("src/modules/home/HomeView.vue");
   const insight = read("src/modules/insight/InsightView.vue");
-  assert.match(home, /trainingReviewSlotHTML/);
-  assert.match(insight, /trainingReviewSlotHTML/);
-  // 首页是摘要态（带 compact 与看全文动作），洞察页不传参数即完整态
-  assert.match(home, /initTrainingReview\(root\.value, \{ compact: true/);
-  assert.match(insight, /initTrainingReview\(root\.value\)/);
+  assert.doesNotMatch(home, /trainingReviewSlotHTML|initTrainingReview/);
+  assert.doesNotMatch(insight, /trainingReviewSlotHTML|initTrainingReview/);
+  assert.match(home, /name: 'read', query: \{ tab: 'weekly' \}/);
+  assert.match(read('src/modules/read/ReadView.vue'), /<WeeklyReportsPanel v-if="weekly"/);
   // 旧的 AI 生活报整条链路不得再被引用（文件已删，import 还在就会构建失败）
   assert.doesNotMatch(home, /weekly-report/);
   assert.doesNotMatch(insight, /weekly-report/);
@@ -161,23 +160,16 @@ test("训练周复盘槽位带 b12 全宽类，首页 bento 网格中不被压�
   assert.match(styles, /\.bento \.report-card \{ margin-top:0; \}/); // 首页 bento 内由 gap 控制间距
 });
 
-test("训练周复盘两处挂载形态分离：首页摘要（结论+指标前三行+看全文），洞察页完整", () => {
-  const reviewLib = read("src/lib/training-review.js");
-  // 摘要行数与含集开关都是常量 + 参数，不是模块级状态（否则两处槽位会互相覆盖）
-  assert.match(reviewLib, /const COMPACT_METRIC_ROWS = 3;/);
-  assert.match(reviewLib, /export function trainingReviewSlotHTML\(options = \{\}\)/);
-  assert.match(reviewLib, /function readyHTML\(report, list, compact\)/);
-  assert.match(reviewLib, /training-review-more/); // 看全文入口
-  const home = read("src/modules/home/HomeView.vue");
-  assert.match(home, /const reportHTML = trainingReviewSlotHTML\(\{ compact: true \}\)/);
-  assert.match(home, /initTrainingReview\(root\.value, \{ compact: true, onMore: \(\) => go\('insight'\) \}\)/);
-  // 洞察页不传 compact：仍是结论 + 全量指标 + 结构分析 + 下周提示 + 导出 + 往期
-  const insight = read("src/modules/insight/InsightView.vue");
-  assert.match(insight, /insertAdjacentHTML\("beforeend", trainingReviewSlotHTML\(\)\)/);
-  assert.match(insight, /initTrainingReview\(root\.value\);/);
-  // 往期选中的共享状态不许被首页摘要态吞掉：下拉只在完整态渲染，但 selectedWeek 仍是同一份
-  assert.match(reviewLib, /let selectedWeek = null;/);
-  assert.match(reviewLib, /slot\.querySelector\("#training-review-history"\)\?\.addEventListener/);
+test("双报使用私有只读查询，保留往期切换且安全渲染 Markdown", () => {
+  const panel = read('src/components/WeeklyReportsPanel.vue');
+  assert.match(panel, /monday-brief/);
+  assert.match(panel, /fitness-review/);
+  assert.match(panel, /DOMPurify\.sanitize\(marked\.parse/);
+  assert.match(panel, /<select v-model="week"/);
+  assert.match(panel, /controller\.abort\(\)/);
+  const sync = read('supabase-sync.js');
+  assert.match(sync, /from\('private_weekly_reports'\)/);
+  assert.match(sync, /eq\('user_id', owner\.id\)/);
 });
 
 test("使用记录接入点：只新增调用，不碰数据键与同步层", () => {

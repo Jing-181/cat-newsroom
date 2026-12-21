@@ -151,7 +151,7 @@ onBeforeUnmount(() => {
             <h2>{{ space.title }}</h2>
             <button v-if="['todo','note','read','checkin','money','hot'].includes(page)" class="primary small" @click="openEditor(page)"><Plus :size="17" />{{ page === 'money' ? '记一笔' : page === 'note' ? '写随记' : `新增${space.label}` }}</button>
             <button v-if="page === 'exerciseAtlas'" class="soft" @click="go('sport')">回训练场</button>
-            <button v-if="page === 'timeline'" class="soft" @click="go('insight')"><ChartSpline :size="17" />看周报</button>
+            <button v-if="page === 'timeline'" class="soft" @click="go('insight')"><ChartSpline :size="17" />看洞察</button>
             <button v-if="page === 'insight'" class="soft" @click="go('timeline')"><History :size="17" />时间线</button>
             <button class="mini expand" @click="expanded = !expanded" :aria-label="expanded ? '缩小面板' : '放大面板'"><component :is="expanded ? Minimize2 : Maximize2" :size="18" /></button>
           </div>

@@ -48,7 +48,7 @@ test("自研 WebGPU 转场那一套已整体撤掉，不留死代码", () => {
 
 test("运行时仅使用 Vue、路由、图标和岛景引擎", () => {
   const pkg = JSON.parse(read("package.json"));
-  assert.deepEqual(Object.keys(pkg.dependencies).sort(), ["lucide-vue-next", "three", "vue", "vue-router"]);
+  assert.deepEqual(Object.keys(pkg.dependencies).sort(), ["dompurify", "lucide-vue-next", "marked", "three", "vue", "vue-router"]);
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), ["@vitejs/plugin-vue", "vite"]);
 });
 

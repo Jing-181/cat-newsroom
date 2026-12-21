@@ -6,7 +6,7 @@ export const spaces = [
   ['checkin', '习惯', '习惯花园', '每天浇一点水'], ['read', '阅读', '阅读屋', '慢慢读一本书'],
   ['sport', '运动', '训练场', '动起来'], ['money', '账本', '小岛账本', '收支小记'],
   ['note', '随记', '随记', '留住这一刻'], ['hot', '收藏', '我的收藏', '灵感收集箱'],
-  ['timeline', '回顾', '生活时间线', '这一路的足迹'], ['insight', '洞察', '洞察周报', '这一周的你'],
+  ['timeline', '回顾', '生活时间线', '这一路的足迹'], ['insight', '洞察', '生活洞察', '这一周的你'],
   ['exerciseAtlas', '图鉴', '运动图鉴', '探索新动作'], ['settings', '设置', '小岛设置', '你的私人小岛'],
 ].map(([key, label, title, greeting]) => ({ key, label, title, greeting }));
 export const spaceByKey = Object.fromEntries(spaces.map(space => [space.key, space]));
@@ -45,7 +45,7 @@ export function spaceSummary(key, data, date) {
   if (key === 'money') return `本月记了 ${records.filter(item => item.date?.slice(0, 7) === date.slice(0, 7)).length} 笔`;
   if (key === 'timeline') return '随记 · 收藏 · 训练';
   if (key === 'exerciseAtlas') return '按肌群、器械找动作';
-  if (key === 'insight') return '心情与训练复盘';
+  if (key === 'insight') return '心情与模块概况';
   if (key === 'settings') return '外观、账号与备份';
   return '';
 }

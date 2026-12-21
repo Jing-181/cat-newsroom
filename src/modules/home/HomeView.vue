@@ -7,7 +7,6 @@ import { weekDates, pad2, today } from "../../lib/utils.js";
 import { getData, save, subscribe, bump } from "../../lib/store.js";
 import { openEditor } from "../../lib/editor.js";
 import { pomo, ensurePomodoroController, pomoUpdate } from "../../lib/pomodoro.js";
-import { trainingReviewSlotHTML, initTrainingReview } from "../../lib/training-review.js";
 import { dailyCopySlotHTML, initDailyCopy } from "../../lib/daily-copy.js";
 import { DEFAULT_HOME_ORDER, visibleHomeOrder } from "../../lib/home-layout.js";
 import { readTrend, writeTrendDay } from "../../lib/week-state.js";
@@ -110,16 +109,13 @@ function goalsTileHTML() {
 }
 
 // 旧 HTML 控制器仅管理自己的容器，Vue 负责表单和列表生命周期。
-let reportHost, copyHost, unsubscribe, timer, mounted = false;
+let copyHost, unsubscribe, timer, mounted = false;
 function initWidgets() {
-  const report = root.value?.querySelector('#training-review-slot');
-  if (report && report !== reportHost) { reportHost = report; initTrainingReview(root.value, { compact: true, onMore: () => go('insight') }); }
   const copy = root.value?.querySelector('#daily-copy-slot');
   if (copy && copy !== copyHost) { copyHost = copy; initDailyCopy(root.value); }
   pomoUpdate();
 }
 const trainingHTML = computed(() => { revision.value; currentDay.value; return goalsTileHTML(); });
-const reportHTML = trainingReviewSlotHTML({ compact: true });
 const copyHTML = dailyCopySlotHTML();
 const refresh = () => { revision.value++; };
 async function loadHomeOrder() {
@@ -152,11 +148,12 @@ onBeforeUnmount(() => { mounted = false; unsubscribe?.(); clearInterval(timer); 
     <div class="isle-ui">
       <div class="titlebar">
         <h2>我的一天</h2>
-        <button class="soft" @click="go('insight')"><ChartNoAxesColumn :size="17" />周报</button>
+        <button class="soft" @click="router.push({ name: 'read', query: { tab: 'weekly' } })"><ChartNoAxesColumn :size="17" />周报</button>
         <button class="mini" @click="calendar.open()" aria-label="日历"><CalendarDays :size="21" /></button>
       </div>
       <IsleCalendar ref="calendar" :current-day="currentDay" :selected="selected" :marked="marked" @select="selected = $event" />
     </div>
+    <section class="weather-panel" aria-label="天气与插画"><WeatherMasthead compact-desktop @weather="weather = $event" /></section>
     <template v-for="key in order" :key="key">
       <div v-if="key === 'clock'" class="isle-ui">
         <div class="dates">
@@ -208,10 +205,8 @@ onBeforeUnmount(() => { mounted = false; unsubscribe?.(); clearInterval(timer); 
           <header class="life-heading"><h3>专注一会儿</h3><span id="pomo-status">已暂停</span></header><div class="home-pomo-row"><strong id="pomo-time">{{ pad2(Math.floor(pomo.remain / 60)) }}:{{ pad2(pomo.remain % 60) }}</strong><button class="pomo-primary" id="pomo-toggle" @click="ensurePomodoroController()?.toggle()">开始</button><button class="pomo-reset" @click="ensurePomodoroController()?.stop()">重置</button></div>
         </section>
       <div v-else-if="key === 'daily'" id="daily-copy-slot" class="tile daily-card home-daily" v-html="copyHTML"></div>
-      <div v-else-if="key === 'report'" class="home-report" v-html="reportHTML"></div>
     </template>
     <details class="home-training" v-if="order.includes('goals')"><summary>训练明细与计划进度</summary><div v-html="trainingHTML" @click="event => event.target.closest('[data-open]') && go('sport')"></div></details>
-    <details class="weather-details"><summary>天气与插画</summary><WeatherMasthead @weather="weather = $event" /></details>
     <div v-if="getData().__homeVersionVisible !== false" class="home-ver">{{ CONFIG.siteTitle }} · v{{ CONFIG.APP_VERSION }}</div>
   </div>
 </template>

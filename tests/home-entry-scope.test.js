@@ -32,7 +32,8 @@ test('desktop, mobile and settings card lists omit retired cards, retain trainin
   const { HOME_CARDS, HOME_GROUPS, DEFAULT_HOME_ORDER, DEFAULT_HOME_ORDER_MOBILE } = await layout;
   for (const order of [HOME_CARDS.map(c => c.key), DEFAULT_HOME_ORDER, DEFAULT_HOME_ORDER_MOBILE]) {
     for (const key of ['habit', 'spend', 'books']) assert.ok(!order.includes(key));
-    for (const key of ['todo', 'goals', 'report', 'daily', 'trend', 'pomo']) assert.ok(order.includes(key));
+    for (const key of ['todo', 'goals', 'daily', 'trend', 'pomo']) assert.ok(order.includes(key));
+    assert.ok(!order.includes('report'));
   }
   assert.equal(HOME_CARDS.find(c => c.key === 'todo').label, '今天要做');
   assert.doesNotMatch(JSON.stringify(HOME_GROUPS), /习惯|待办|收支|MONEY/);
@@ -41,9 +42,9 @@ test('desktop, mobile and settings card lists omit retired cards, retain trainin
 test('legacy local/cloud orders are filtered without mutation and retain relative order', async () => {
   const { visibleHomeOrder, DEFAULT_HOME_ORDER_MOBILE } = await layout;
   const saved = Object.freeze(['books', 'report', 'habit', 'todo', 'spend', 'goals']);
-  assert.deepEqual(visibleHomeOrder(saved), ['report', 'todo', 'goals']);
+  assert.deepEqual(visibleHomeOrder(saved), ['todo', 'goals']);
   assert.deepEqual(visibleHomeOrder(['habit', 'spend'], DEFAULT_HOME_ORDER_MOBILE), DEFAULT_HOME_ORDER_MOBILE);
-  assert.deepEqual(visibleHomeOrder(['todo', 'unknown', 'todo', 'report']), ['todo', 'report']);
+  assert.deepEqual(visibleHomeOrder(['todo', 'unknown', 'todo', 'report']), ['todo']);
   assert.match(home, /visibleHomeOrder\(getData\(\).__homeOrder/);
   assert.match(home, /getData\(\).__homeOrder = remote/);
 });

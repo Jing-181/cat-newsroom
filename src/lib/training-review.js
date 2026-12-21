@@ -1,5 +1,5 @@
-// 训练周复盘：读云端只读视图 training_reports_feed，只渲染，不生成、不轮询、不调 Edge Function。
-// 生成方是 Hana 的每周一 07:30 定时任务；前端这里只做「取一期、画一张卡、导出一份 md」。
+// 历史训练预览：仅供旧预览页回归，不由主应用加载，不能替代阅读屋的私有双报。
+// 旧 training_reports_feed 已撤销读取权限，新的周运动复盘由 WeeklyReportsPanel 展示。
 import { esc } from "./icons.js";
 import Trace from "./trace.js";
 import { reviewReadingModel } from './training-review-reading.js';

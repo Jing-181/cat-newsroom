@@ -189,14 +189,14 @@ onBeforeUnmount(() => { disposed = true; controller?.abort(); addressController?
 .weather-mock input, .weather-mock select { min-width: 0; width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-card); color: var(--text); font: inherit; }
 @media(max-width:820px) { .weather-mock input, .weather-mock select { font-size: 16px; } }
 
-.weather-masthead { cursor: pointer; position: relative; isolation: isolate; height: 234px; background: var(--surface-card); border-block: 1px solid var(--border); min-width: 0; }
+.weather-masthead { cursor: pointer; position: relative; isolation: isolate; height: 234px; background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius-sheet); min-width: 0; }
 .weather-masthead, .weather-masthead * { user-select: none; -webkit-user-select: none; }
 .weather-background img { -webkit-user-drag: none; }
 @media (min-width: 1180px) {
   .weather-masthead--compact .weather-background { background: var(--surface-card); }
   .weather-masthead--compact .weather-background img { position: absolute; right: 0; top: 0; width: auto; height: 100%; object-fit: contain; object-position: right center; mask-image: linear-gradient(90deg, transparent, #000 38%); -webkit-mask-image: linear-gradient(90deg, transparent, #000 38%); }
 }
-.weather-background, .weather-wash { position: absolute; inset: 0; pointer-events: none; z-index: -1; }
+.weather-background, .weather-wash { position: absolute; inset: 0; pointer-events: none; z-index: -1; border-radius: inherit; overflow: hidden; }
 .weather-background img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: right bottom; }
 .weather-wash { background: linear-gradient(90deg, var(--surface-card) 0%, color-mix(in srgb, var(--surface-card) 85%, transparent) 26%, color-mix(in srgb, var(--surface-card) 35%, transparent) 52%, transparent 72%); }
 .weather-copy { position: absolute; left: 32px; top: 24px; width: 54%; min-width: 0; }

@@ -5,7 +5,6 @@ export const HOME_GROUPS = {
   habits: { en: "TASKS", zh: "事项" },
   focus: { en: "FOCUS&nbsp;&nbsp;&&nbsp;&nbsp;MOOD", zh: "专注与状态" },
   growth: { en: "TRAINING", zh: "运动" },
-  report: { en: "TRAINING&nbsp;&nbsp;REVIEW", zh: "训练复盘" },
 };
 
 // key：卡片标识（云端排序存 key 数组）；label：设置页显示名；group：所属分组（组头自动跟随）
@@ -17,10 +16,9 @@ export const HOME_CARDS = [
   { key: "pomo", label: "专注番茄钟", group: "focus" },
   { key: "trend", label: "今天的状态", group: "focus" },
   { key: "goals", label: "本周训练", group: "growth" },
-  { key: "report", label: "训练周复盘", group: "report" },
 ];
 
-export const DEFAULT_HOME_ORDER = ["clock", "todo", "goals", "trend", "quick", "pomo", "daily", "report"];
+export const DEFAULT_HOME_ORDER = ["clock", "todo", "goals", "trend", "quick", "pomo", "daily"];
 
 // 两端默认顺序一致：先记录与执行，再看状态和生活小笺。
 // 只在用户没有自定义排序时使用；已保存的顺序（含云端拉回来的）一律优先，不覆盖。
