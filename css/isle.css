@@ -21,9 +21,14 @@
 100%{opacity:0;transform:scale(1.13)}
 }
 :where(.isle-ui) .isle-stage button{position:absolute;pointer-events:auto}
-:where(.isle-ui) [data-pin=pet]{top:40%;left:51%;width:15%;height:29%;border-radius:48%;transform:translate(-50%,-50%)}
-:where(.isle-ui) [data-pin=read]{left:34%;top:16%}
-:where(.isle-ui) [data-pin=checkin]{left:25%;top:46%}
+:where(.isle-ui) [data-pin=pet]{top:40%;left:51%;width:16%;height:32%;border-radius:48%;transform:translate(-50%,-50%);user-select:none;-webkit-touch-callout:none}
+/* 直接点岛上的物件即可互动，静态场景不留空按钮。 */
+.isle-stage :is([data-pin=windmill],[data-pin=ducks]){transform:translate(-50%,-50%);border-radius:var(--radius-pill);touch-action:pan-y}
+.isle-stage [data-pin=windmill]{width:17%;aspect-ratio:1}
+.isle-stage [data-pin=ducks]{width:19%;height:14%}
+.isle :is(.isle-stage:not(.ready),.isle-stage.still) :is([data-pin=windmill],[data-pin=ducks]),.quiet .isle-stage :is([data-pin=windmill],[data-pin=ducks]){display:none}
+:where(.isle-ui) [data-pin=weekly]{left:34%;top:16%}
+:where(.isle-ui) [data-pin=todo]{left:25%;top:46%}
 :where(.isle-ui) [data-pin=sport]{left:72%;top:50%}
 :where(.isle-ui) [data-pin=note]{left:38%;top:54%}
 :where(.isle-ui) .map-pin{height:35px;transform:translate(-50%,-100%);background:#fffffff5;border-radius:30px;padding:0 14px;box-shadow:0 5px 16px #1d51592b,0 2px 4px #21565d15;gap:6px;font-size:14px;color:#132f36}
@@ -73,8 +78,8 @@
 :where(.isle-ui) .map-pin{transition:scale .2s,background .2s;transform-origin:0% 0%}
 :where(.isle-ui) .map-pin:hover{scale:1.08;background:#fff}
 :where(.isle-ui) .map-pin .lucide{stroke-width:2.6}
-:where(.isle-ui) [data-pin=read] .lucide{color:#ee7437}
-:where(.isle-ui) [data-pin=checkin] .lucide{color:#169960}
+:where(.isle-ui) [data-pin=weekly] .lucide{color:#ee7437}
+:where(.isle-ui) [data-pin=todo] .lucide{color:#169960}
 :where(.isle-ui) [data-pin=sport] .lucide{color:#795ad1}
 :where(.isle-ui) [data-pin=note] .lucide{color:#288bdd}
 .isle-inner:not(.wide) .map-pin,.nopins .map-pin,.expanded:not(.wide) :is(.isle-scene,.dock,.hello,.map-control){display:none}
@@ -82,6 +87,9 @@
 :where(.isle-ui) .happy b{position:absolute;animation:bloom .98s ease-out both;--tx:-36px}
 :where(.isle-ui) .happy b:nth-child(2){--tx:4px;animation-delay:.09s;font-size:32px}
 :where(.isle-ui) .happy b:nth-child(3){--tx:42px;animation-delay:.02s;font-size:22px}
+:where(.isle-ui) .happy b:nth-child(4){--tx:-59px;animation-delay:.16s;font-size:16px}
+:where(.isle-ui) .happy b:nth-child(5){--tx:63px;animation-delay:.21s;font-size:14px}
+.quiet .happy b:not(:first-child){display:none}
 @keyframes bloom{0%{transform:translateY(4px) scale(.2)}
 35%{opacity:1}
 100%{transform:translate(var(--tx),-70px) scale(1.3);opacity:0}
@@ -129,10 +137,20 @@
 :where(.isle-ui) .moon:before{display:none}
 :where(.isle-ui) .back{font-size:13px;height:32px;margin-bottom:16px;padding:0 13px;pointer-events:auto}
 .isle-inner:not(.wide) h1{font-size:clamp(32px,2.72vw,53px)}
-:where(.isle-ui) .map-control{position:absolute;left:var(--outer);top:calc(50% + min(18vw,19vh));padding:4px;gap:1px;flex-direction:column;transition:top .4s}
-:where(.isle-ui) .map-control button,:where(.isle-ui) .mini{width:34px;height:34px;border-radius:50%;flex:none}
+:where(.isle-ui) .map-control{position:absolute;left:var(--outer);top:min(50% + min(18vw,19vh),100% - var(--outer) - 252px);padding:4px;gap:1px;flex-direction:column;transition:top .4s}
+:where(.isle-ui) .map-control>button,:where(.isle-ui) .mini{width:34px;height:34px;border-radius:50%;flex:none}
 .isle-inner:not(.wide) .map-control{top:35%}
 .wide .map-control{top:auto;left:50%;bottom:calc(var(--outer) + 6px);translate:-50% 0;flex-direction:row;padding:6px 12px;gap:10px}
+/* 毛色浮层靠近调色板，纯净模式下随工具栏移到底部。 */
+.isle-ui .coat-button[aria-expanded=true]{background:var(--pane);color:var(--teal)}
+.isle-ui .coat-picker{position:absolute;left:calc(100% + 12px);bottom:0;width:min(304px,100vw - 2 * var(--outer));padding:12px;background:var(--pane);border:1px solid var(--line);border-radius:var(--radius-card);box-shadow:var(--shadow-overlay)}
+.isle-ui .coat-picker-head{display:flex;justify-content:space-between;align-items:center;padding:0 4px 8px;font-size:14px}
+.isle-ui .coat-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.isle-ui .coat-option{position:relative;flex-direction:column;gap:2px;min-height:68px;padding:6px 0;font-size:13px;line-height:1.4;background:var(--fill);border:2px solid transparent;border-radius:var(--radius-control);transition:background var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out)}
+.isle-ui .coat-option .cat-portrait{width:36px;height:36px}
+.isle-ui .coat-option[aria-pressed=true]{color:var(--teal);border-color:var(--teal);background:var(--faint)}
+.isle-ui .coat-option[aria-pressed=true]:after{content:'';position:absolute;right:5px;top:4px;border:solid currentColor;border-width:0 2px 2px 0;width:4px;height:7px;rotate:45deg}
+.wide .coat-picker{left:50%;translate:-50% 0;bottom:calc(100% + 12px)}
 :where(.isle-ui) .dock{position:absolute;left:calc(var(--space)/2);bottom:var(--outer);translate:-50% 0;justify-content:space-evenly;gap:3px;padding:9px 14px;width:min(92vw,var(--space) - 2 * var(--outer),836px);border:1px solid #ffffff87;border-radius:30px;box-shadow:0 16px 38px #0864822e,inset 0 2px 0 #ffffff48;background:color-mix(in srgb,var(--pane) 85%,transparent);backdrop-filter:blur(24px);transition:width .52s,left .52s}
 .night .dock{border-color:#ffffff17}
 :where(.isle-ui) .dock button{border-radius:19px;flex-direction:column;flex:1;gap:4px;font-size:13px;height:75px;min-width:0}
@@ -165,7 +183,7 @@ to{opacity:1;transform:translateY(0)}
 :where(.isle-ui) .primary.warning{background:#cc4242;color:white}
 :where(.isle-ui) .green{color:var(--teal)}
 :where(.isle-ui) .full{width:100%}
-:where(.isle-ui) .dates,:where(.isle-ui) .habit-row,:where(.isle-ui) .month{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+:where(.isle-ui) .dates,:where(.isle-ui) .month{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
 :where(.isle-ui) .dates button{flex-direction:column;border-radius:18px;gap:3px;padding:8px 0;position:relative;min-width:0}
 :where(.isle-ui) .dates strong{font-size:18px;line-height:1.3}
 :where(.isle-ui) .dates small{font-size:12px}
@@ -192,17 +210,11 @@ to{opacity:1;transform:translateY(0)}
 :where(.isle-ui) .rowbody{flex:1;min-width:0;align-self:stretch;font-weight:530;font-size:15px;gap:12px}
 :where(.isle-ui) .rowbody span{min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left;margin-right:auto}
 :where(.isle-ui) .rowbody time{font-family:'Avenir Next',system-ui;font-size:13px;font-weight:550}
-:where(.isle-ui) .today-checks{border-top:1px solid var(--line);padding-top:calc(var(--gap)*.75)}
-:where(.isle-ui) .habit-row{margin:14px -7px 0;grid-template-columns:repeat(4,minmax(0,1fr))}
-:where(.isle-ui) .habit-row button{flex-direction:column;gap:7px;font-weight:550;width:100%;min-width:0}
 :where(.isle-ui) [data-color="0"]{--badge:#3389e4;--bg:#e4f3ff}
 :where(.isle-ui) [data-color="1"]{--badge:#179975;--bg:#d8f8ec}
 :where(.isle-ui) [data-color="2"]{--badge:#df7418;--bg:#fff0ce}
 :where(.isle-ui) [data-color="3"]{--badge:#8360de;--bg:#f0eaff}
-:where(.isle-ui) .habit-row span,:where(.isle-ui) .badge{height:46px;width:46px;border-radius:17px;background:var(--bg);color:var(--badge);display:grid;place-items:center;position:relative;transition:scale .23s;font-style:normal;flex:none}
-:where(.isle-ui) .habit-row small{text-overflow:ellipsis;overflow:hidden;max-width:100%;font-size:12px;color:var(--ink)}
-:where(.isle-ui) .habit-row i{position:absolute;bottom:-2px;right:-3px;border-radius:50%;width:18px;height:18px;background:var(--aqua);border:2px solid var(--pane);color:white;align-items:center;justify-content:center;display:none}
-:where(.isle-ui) .habit-row .hit i{display:flex;animation:pop .375s}
+:where(.isle-ui) .badge{height:46px;width:46px;border-radius:17px;background:var(--bg);color:var(--badge);display:grid;place-items:center;position:relative;transition:scale .23s;font-style:normal;flex:none}
 :where(.isle-ui) .hero{background:linear-gradient(112deg,var(--grad),var(--faint));padding:21px;border-radius:22px;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:space-between;gap:14px;text-align:left}
 :where(.isle-ui) .hero h2{font-size:32px;letter-spacing:-1px}
 :where(.isle-ui) .hero small,:where(.isle-ui) .hero p{color:inherit;opacity:.79}
@@ -375,15 +387,15 @@ to{opacity:1;transform:translateY(0)}
 :where(.isle-ui) .dock button:hover span{transform:translateY(-6px) rotate(-6deg) scale(1.12)}
 :where(.isle-ui) .dock button:hover{color:var(--teal)}
 :where(.isle-ui) .dock .add:hover{color:var(--white);transform:rotate(10deg)}
- :where(.isle-ui) .habit-row button:hover span,:where(.isle-ui) .moodbar button:hover svg{scale:1.12}
+ :where(.isle-ui) .moodbar button:hover svg{scale:1.12}
 :where(.isle-ui) .line:not(.hero):hover,:where(.isle-ui) .entry:hover,:where(.isle-ui) .book:hover,:where(.isle-ui) .metrics button:hover{background:var(--faint)}
 :where(.isle-ui) .rowbody:hover,:where(.isle-ui) .link:hover{color:var(--teal)}
 :where(.isle-ui) .tools>.glass:hover,:where(.isle-ui) .menu-button:hover,:where(.isle-ui) .back:hover{background:var(--pane)}
 }
 :where(.isle-ui) .isle-stage.still canvas{cursor:default}
-.isle:has(.isle-stage.still) .map-control button:first-child{display:none}
-:where(.isle-ui) .isle-stage.still [data-pin=read]{left:41.26%;top:14.3%}
-:where(.isle-ui) .isle-stage.still [data-pin=checkin]{left:25.14%;top:44.75%}
+.isle:has(.isle-stage.still) .map-control>:is(button:first-child,.coat-button,.coat-picker){display:none}
+:where(.isle-ui) .isle-stage.still [data-pin=weekly]{left:41.26%;top:14.3%}
+:where(.isle-ui) .isle-stage.still [data-pin=todo]{left:25.14%;top:44.75%}
 :where(.isle-ui) .isle-stage.still [data-pin=sport]{left:71.63%;top:50%}
 :where(.isle-ui) .isle-stage.still [data-pin=note]{left:37.42%;top:55.05%}
 :where(.isle-ui) .isle-stage.still [data-pin=pet]{top:42%}
@@ -407,7 +419,7 @@ html:has(dialog[open]){overflow:hidden}
 :where(.isle-ui) .titlebar:has(.plan-key) .soft{padding-inline:9px}
 :where(.isle-ui) .plan-key .lucide{display:none}
 }
-@media(max-width:350px){:where(.isle-ui) .map-pin[data-pin=checkin]{margin-top:-6px}
+@media(max-width:350px){:where(.isle-ui) .map-pin[data-pin=todo]{margin-top:-6px}
 :where(.isle-ui) .map-pin[data-pin=note]{margin-top:5px}
 :where(.isle-ui) .titlebar:has(.plan-key) .soft .lucide{display:none}
 .isle.isle-inner:not(.wide) .hello p{font-size:11px;letter-spacing:-.35px}
@@ -467,9 +479,6 @@ html:has(dialog[open]){overflow:hidden}
 .home-sheet .dates button{padding:5px 0 13px}
 .home-sheet .checkrow{min-height:36px}
 .home-sheet .rowhead{margin-bottom:4px}
- :where(.isle-ui) .habit-row{margin-top:8px}
-:where(.isle-ui) .habit-row span{height:40px;width:40px;border-radius:15px}
-:where(.isle-ui) .habit-row button{gap:4px}
 :where(.isle-ui) .workout{min-height:98px;padding:12px 17px}
 :where(.isle-ui) .workout em{width:78px}
 :where(.isle-ui) .moodbar button[aria-label]{max-width:40px}
@@ -485,7 +494,6 @@ html:has(dialog[open]){overflow:hidden}
 .home-sheet .checkrow{min-height:33px}
 .home-sheet .dates{gap:3px}
 .home-sheet .workout{min-height:88px;padding-block:7px}
-:where(.isle-ui) .habit-row{margin-top:4px}
  .isle-inner:not(.wide) .hello .back{display:none}
 :where(.isle-ui) .hello h1,.isle-inner:not(.wide) .hello h1{font-size:27px}
 :where(.isle-ui) .hello p{font-size:13px}
@@ -514,14 +522,18 @@ html:has(dialog[open]){overflow:hidden}
 :where(.isle-ui) .tools{gap:9px}
 :where(.isle-ui) .tools>.glass,:where(.isle-ui) .profile,:where(.isle-ui) .menu-button{height:39px}
 :where(.isle-ui) .tools>.glass:not(.timer),:where(.isle-ui) .profile,:where(.isle-ui) .menu-button{width:39px}
- :where(.isle-ui) .hello{top:calc(var(--top) + 5px);left:calc(var(--outer) + 5px);max-width:calc(100% - 160px)}
+ :where(.isle-ui) .hello{top:calc(var(--top) + 5px);left:calc(var(--outer) + 5px);max-width:calc(100% - 2 * var(--outer) - 152px)}
+:where(.isle-ui) .resident-greeting{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:where(.isle-ui) .hello .isle-date{white-space:nowrap}
 :where(.isle-ui) .hello h1{font-size:clamp(25px,6.75vw,36px);letter-spacing:-.95px}
 :where(.isle-ui) .hello p{font-size:13px;gap:8px;margin-top:5px}
 :where(.isle-ui) .hello p i{width:3px;height:3px}
  :where(.isle-ui) .isle-scene{position:relative;top:auto;transform:none;height:clamp(233px,76vw,435px);margin-top:calc(var(--top) + 72px);grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 :where(.isle-ui) .isle-stage{width:min(118vw,680px)}
  :where(.isle-ui) .map-control{top:calc(var(--top) + 15px);left:auto;right:var(--outer);padding:4px;flex-direction:row}
-:where(.isle-ui) .map-control button{width:32px;height:32px}
+:where(.isle-ui) .map-control>button{width:32px;height:32px}
+.isle:not(.wide) .coat-picker{inset:calc(100% + 8px) 0 auto auto;padding:8px}
+.isle:not(.wide) .coat-picker-head{display:none}
 :where(.isle-ui) .map-control .lucide{width:17px}
  :where(.isle-ui) .map-pin{height:29px;font-size:12px;padding:0 10px;gap:5px}
 :where(.isle-ui) .map-pin .lucide{width:14px}
@@ -539,7 +551,7 @@ html:has(dialog[open]){overflow:hidden}
  .wide .ocean{height:100%}
 .isle.wide .isle-scene{position:absolute;inset:0;width:100%;height:100%;margin:0}
 .isle.wide .map-control{top:auto;right:auto;bottom:calc(env(safe-area-inset-bottom) + 25px);padding:8px 17px}
-.isle.wide .map-control button{width:38px;height:38px}
+.isle.wide .map-control>button{width:38px;height:38px}
 .wide .hello{max-width:92vw}
 .wide .isle-stage{width:min(122vw,99dvh)}
  .isle-sheet{position:relative;inset:auto;border-radius:29px 29px 0 0;min-height:70vh;overflow:visible;padding:20px clamp(17px,5vw,36px) calc(env(safe-area-inset-bottom) + 114px);border:0;box-shadow:0 -6px 26px #114b630f;scrollbar-gutter:auto}
@@ -551,7 +563,6 @@ html:has(dialog[open]){overflow:hidden}
 .home-sheet .dates button{padding-top:5px}
 .home-sheet .checkrow{min-height:41px}
 :where(.isle-ui) .hero.workout{min-height:105px}
-:where(.isle-ui) .habit-row{margin-top:12px}
 :where(.isle-ui) .workout em{max-width:90px}
 :where(.isle-ui) .moodbar button[aria-label]{max-width:45px}
  .isle .dock,.isle.isle-inner .dock{display:flex;position:fixed;bottom:calc(env(safe-area-inset-bottom) + 10px);left:50%;z-index:4;padding:6px 9px;gap:0;width:min(96vw,685px);background:color-mix(in srgb,var(--pane) 92%,transparent);box-shadow:0 10px 36px #132b3d29,inset 0 1px 0 #fff5,0 0 0 1px #237e9612;border-radius:25px}
@@ -659,6 +670,13 @@ html:has(dialog[open]){overflow:hidden}
 :where(.isle-ui) .habitgrid button{min-height:51px}
 :where(.isle-ui) .checkrow .tick{width:23px;height:23px}
 }
+/* 窄屏给地图工具留出宽度，最小尺寸仍可在天气卡查看气温。 */
+@media(max-width:390px){
+ .isle-ui .hello .isle-date{font-size:12px;gap:5px}
+}
+@media(max-width:344px){
+ .isle:not(.wide) .hello .isle-date :is(i,span){display:none}
+}
 @media(max-width:363px){
  :where(.isle-ui) .tools>.glass:not(.timer),:where(.isle-ui) .profile{width:31px;height:31px}
 :where(.isle-ui) .tools{gap:6px}
@@ -667,10 +685,13 @@ html:has(dialog[open]){overflow:hidden}
 :where(.isle-ui) .isle-logo{gap:4px}
 :where(.isle-ui) .isle-logo svg{width:29px}
 :where(.isle-ui) .isle-logo b{font-size:18px}
- :where(.isle-ui) .map-control button{width:28px;height:28px}
+ :where(.isle-ui) .map-control>button{width:28px;height:28px}
+.isle:not(.wide) .coat-picker .coat-option{min-height:56px;padding:3px 0;font-size:12px}
+.isle:not(.wide) .coat-picker .cat-portrait{width:28px;height:28px}
+:where(.isle-ui) .hello .daylight{margin-left:.3em}
 :where(.isle-ui) .hello p{font-size:11px;gap:5px}
-:where(.isle-ui) .hello h1{font-size:23px}
-:where(.isle-ui) .hello{max-width:calc(100% - 127px)}
+:where(.isle-ui) .hello h1{font-size:22px}
+:where(.isle-ui) .hello{max-width:calc(100% - 2 * var(--outer) - 136px)}
 .isle-sheet{padding-inline:14px}
 .isle-sheet .tabs button{font-size:12px;padding-inline:6px}
 :where(.isle-ui) .titlebar h2{font-size:20px}

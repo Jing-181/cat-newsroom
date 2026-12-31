@@ -113,13 +113,13 @@ test("运动组件复用 WorkoutUI，并通过 store.js 读写同一数据键", 
   assert.match(store, /window\.syncDelete\(\{ moduleKey, recordId \}\)/);
 });
 
-test("周报入口归入阅读屋，共享层保留编辑与番茄钟", () => {
+test("周报独立于书架，共享层保留编辑与番茄钟", () => {
   const home = read("src/modules/home/HomeView.vue");
   const insight = read("src/modules/insight/InsightView.vue");
   assert.doesNotMatch(home, /trainingReviewSlotHTML|initTrainingReview/);
   assert.doesNotMatch(insight, /trainingReviewSlotHTML|initTrainingReview/);
-  assert.match(home, /name: 'read', query: \{ tab: 'weekly' \}/);
-  assert.match(read('src/modules/read/ReadView.vue'), /<WeeklyReportsPanel v-if="weekly"/);
+  assert.match(read('src/lib/app-router.js'), /'weekly', '\/weekly'.*WeeklyReportsPanel\.vue/);
+  assert.doesNotMatch(read('src/modules/read/ReadView.vue'), /WeeklyReportsPanel/);
   // 旧的 AI 生活报整条链路不得再被引用（文件已删，import 还在就会构建失败）
   assert.doesNotMatch(home, /weekly-report/);
   assert.doesNotMatch(insight, /weekly-report/);

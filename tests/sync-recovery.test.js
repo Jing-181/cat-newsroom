@@ -45,8 +45,9 @@ function harness({ online = true, session = { user: { id: 'A' } } } = {}) {
     setTimeout(callback, delay) { timers.set(++timerId, { callback, delay }); return timerId; },
     clearTimeout(id) { timers.delete(id); },
   });
+  windowTarget.addEventListener('cat-newsroom:login-required', () => loginPrompts++);
   context.window = { supabase: context.supabase, addEventListener: windowTarget.addEventListener.bind(windowTarget),
-    dispatchEvent() { loginPrompts++; } };
+    dispatchEvent: windowTarget.dispatchEvent.bind(windowTarget) };
   context.CustomEvent = Event;
   const run = code => vm.runInContext(code, context);
   run(source);
@@ -68,6 +69,17 @@ function harness({ online = true, session = { user: { id: 'A' } } } = {}) {
     emitAuth(event, restoredSession) { authListener(event, restoredSession); },
     get authCalls() { return authCalls; }, get loginPrompts() { return loginPrompts; } };
 }
+
+test('退出或会话丢失时，私人周报收到的账号已经清空', async () => {
+  for (const event of ['SIGNED_OUT', 'TOKEN_REFRESHED']) {
+    const app = harness();
+    await app.run('initSupabase()');
+    app.run(`window.addEventListener('cat-newsroom:auth-changed', () => { window.reader = getCurrentUser(); })`);
+    app.emitAuth(event, null);
+    assert.equal(app.run('window.reader'), null);
+    assert.equal(app.loginPrompts, 1);
+  }
+});
 
 test('启动全量读取失败后，新训练仍立即原子入库', async () => {
   const h = harness();

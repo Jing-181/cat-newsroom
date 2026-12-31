@@ -10,10 +10,13 @@ const app = fs.readFileSync(path.join(root, 'src/App.vue'), 'utf8');
 const layout = import(pathToFileURL(path.join(root, 'src/lib/home-layout.js')).href);
 
 test('mobile dock prioritizes tasks, training and notes, all spaces remain accessible', async () => {
-  const { desktopDock, mobileDock, spaceByKey } = await import('../src/lib/isle.js');
-  assert.deepEqual(mobileDock, ['home', 'todo', 'sport', 'note', 'timeline']);
-  assert.deepEqual(desktopDock, ['home', 'todo', 'checkin', 'read', 'sport', 'money', 'note', 'hot', 'timeline']);
-  for (const key of [...desktopDock, 'insight', 'settings', 'exerciseAtlas']) assert.ok(spaceByKey[key]);
+  const { desktopDock, mobileDock, spaceByKey, quickKeys, secondaryKeys } = await import('../src/lib/isle.js');
+  assert.deepEqual(mobileDock, ['home', 'todo', 'sport', 'note', 'weekly']);
+  assert.deepEqual(desktopDock, [...mobileDock, 'timeline']);
+  assert.deepEqual(quickKeys, ['todo', 'sport', 'note']);
+  assert.deepEqual(secondaryKeys, ['checkin', 'read', 'money', 'hot']);
+  for (const key of [...desktopDock, ...secondaryKeys, 'insight', 'settings', 'exerciseAtlas']) assert.ok(spaceByKey[key]);
+  assert.doesNotMatch(home, /toggleHabit|习惯打卡/);
   const shell = fs.readFileSync(new URL('../src/components/IsleShell.vue', import.meta.url), 'utf8');
   assert.match(shell, /compact.value \? mobileDock : desktopDock/);
   assert.match(shell, /menu.open\('menu'\)/);

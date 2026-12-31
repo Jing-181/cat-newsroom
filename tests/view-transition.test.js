@@ -33,6 +33,21 @@ test("岛景异步加载，支持低功耗、静态回退和卸载清理", () =>
   assert.match(read('css/isle-modules.css'), /\.isle-stage\.still canvas.*island.webp/);
 });
 
+test('试色沿用常驻场景，只有确认毛色写入本机外观偏好', () => {
+  const shell = read('src/components/IsleShell.vue');
+  const component = read('src/components/IsleScene.vue');
+  assert.match(shell, /preferenceKey = 'cat-newsroom-isle-v1'/);
+  assert.match(shell, /localStorage\.setItem\(preferenceKey, .*coat: coat\.value/);
+  assert.match(shell, /<IsleScene [^>]*:coat="preview \|\| coat"/);
+  assert.match(component, /coat: String/);
+  assert.equal(component.match(/mountScene\(/g).length, 1);
+  assert.match(component, /scene\?\.redraw\(\)/);
+  // 地标和互动热区都随视角更新，读周报时保留小猫捧书动作。
+  const scene = read('src/isle/island.js');
+  for (const pin of ['windmill', 'ducks', 'pet']) assert.ok(component.includes(`data-pin="${pin}"`));
+  assert.match(scene, /studying=.*'weekly'/);
+});
+
 test("自研 WebGPU 转场那一套已整体撤掉，不留死代码", () => {
   assert.equal(fs.existsSync(path.join(root, "src/gpu")), false, "src/gpu/ 不应残留");
   assert.equal(fs.existsSync(path.join(root, "src/lib/module-transition.js")), false);

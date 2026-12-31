@@ -1,4 +1,4 @@
-// 历史训练预览：仅供旧预览页回归，不由主应用加载，不能替代阅读屋的私有双报。
+// 历史训练预览仅供旧预览页回归，主应用的私有双报使用独立周报入口。
 // 旧 training_reports_feed 已撤销读取权限，新的周运动复盘由 WeeklyReportsPanel 展示。
 import { esc } from "./icons.js";
 import Trace from "./trace.js";

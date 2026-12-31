@@ -157,6 +157,8 @@ function attachBusinessAuthListener(client, generation) {
       if (generation !== authInitGeneration || sb !== client) return;
       if (event === "SIGNED_OUT" || (event === "TOKEN_REFRESHED" && !session)) {
         currentUser = null;
+        // 其他标签页退出时，本页也要立即撤下私人周报。
+        window.dispatchEvent?.(new CustomEvent('cat-newsroom:auth-changed'));
         authRetryAllowed = false;
         clearOutboxRetry();
         retryDelay = 5000;

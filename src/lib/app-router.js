@@ -11,6 +11,7 @@ export const moduleRoutes = [
   ['todo', '/todo', () => import('../modules/todo/TodoView.vue')],
   ['checkin', '/checkin', () => import('../modules/checkin/CheckinView.vue')],
   ['read', '/read', () => import('../modules/read/ReadView.vue')],
+  ['weekly', '/weekly', () => import('../components/WeeklyReportsPanel.vue')],
   ['sport', '/sport', () => import('../modules/workout/SportView.vue')],
   ['money', '/money', () => import('../modules/money/MoneyView.vue')],
   ['note', '/note', () => import('../modules/note/NoteView.vue')],
@@ -34,6 +35,8 @@ export function createAppRouter({ history, componentFor } = {}) {
     scrollBehavior(to,from,saved) { return saved || (to.name===from.name ? false : {left:0,top:0}); },
   });
   router.beforeEach(to => {
+    // 兼容阅读屋的旧周报书签。
+    if (to.name === 'read' && to.query.tab === 'weekly') return { name: 'weekly' };
     if (to.name !== 'exerciseAtlas' || !to.params.exerciseId) return;
     const exercise = exercises.find(item => item.id === to.params.exerciseId);
     to.meta.title = exercise ? `${exercise.name} · ${to.meta.title}` : '动作不存在';

@@ -1,14 +1,18 @@
 <script setup>
 import { ref, watchEffect, onMounted, onBeforeUnmount } from 'vue';
-import { BookOpen, Dumbbell, Sprout, PencilLine } from 'lucide-vue-next';
+import { Newspaper, Dumbbell, ListChecks, PencilLine } from 'lucide-vue-next';
 
-const props = defineProps({ page: String, night: Boolean, motion: Boolean, flowers: Number, focus: Boolean });
+const props = defineProps({ page: String, night: Boolean, motion: Boolean, flowers: Number, focus: Boolean, coat: String });
 const emit = defineEmits(['navigate']);
-const landmarks = [['read', BookOpen, '阅读屋'], ['sport', Dumbbell, '训练场'], ['checkin', Sprout, '习惯花园'], ['note', PencilLine, '随记']];
+const landmarks = [['weekly', Newspaper, '周报'], ['sport', Dumbbell, '训练场'], ['todo', ListChecks, '事项'], ['note', PencilLine, '随记']];
 const canvas = ref(null), party = ref(false), hearts = ref(0);
 const options = {};
 let scene, timeout;
-watchEffect(() => Object.assign(options, { ...props, page: props.page === 'exerciseAtlas' ? 'atlas' : props.page }));
+// 静止时没有常驻绘制循环，外观或页面变化只唤醒一帧。
+watchEffect(() => {
+  Object.assign(options, { ...props, page: props.page === 'exerciseAtlas' ? 'atlas' : props.page });
+  scene?.redraw();
+});
 function rotate(step) { if (step) scene?.rotate(step); else scene?.reset(); }
 function pet() {
   scene?.pet();
@@ -41,7 +45,9 @@ defineExpose({ rotate });
     <div class="isle-stage">
       <div class="reef"></div>
       <canvas ref="canvas" tabindex="0" aria-label="猫屿。左右拖动或按方向键转动，按空格让小猫跳起来" @keydown.left.prevent="rotate(-.28)" @keydown.right.prevent="rotate(.28)" @keydown.space.prevent="pet"></canvas>
-      <button data-pin="pet" @click="pet()" aria-label="摸摸小猫"><span v-if="party" :key="hearts" class="happy"><b v-for="count in 3">♥</b></span></button>
+      <button data-pin="windmill" @click="scene?.blow()" aria-label="吹动风车" title="吹一阵风"></button>
+      <button data-pin="ducks" @click="scene?.callDucks()" aria-label="招呼小鸭" title="招呼小鸭"></button>
+      <button data-pin="pet" @click="pet()" aria-label="摸摸小猫" title="轻点跳一跳，长按摸摸头"><span v-if="party" :key="hearts" class="happy" aria-hidden="true"><b v-for="count in 5" :key="count">♥</b></span></button>
       <button v-for="pin in landmarks" :key="pin[0]" :data-pin="pin[0]" class="map-pin" @click="emit('navigate', pin[0])"><component :is="pin[1]" :size="16"/>{{pin[2]}}</button>
     </div>
   </div>

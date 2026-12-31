@@ -54,6 +54,8 @@
 .isle .isle-sheet { --sidebar-w: 0px; --page-section-gap: 18px; --page-item-gap: 12px; }
 .isle .isle-sheet .view-swap { min-width: 0; animation: appear .36s var(--ease-out); }
 .isle-inner .isle-content > .isle-ui > .titlebar { margin-bottom: 22px; }
+/* 展开周报时让刊头与正文共用适合长文的行宽。 */
+.isle[data-space="weekly"] .isle-content { max-width: 740px; }
 .isle :is(.page-shell > .page-header, .exercise-atlas > header) { display: none; }
 .isle :is(.page-shell, .exercise-atlas) { padding: 0; margin: 0; width: 100%; max-width: none; }
 .isle :is(.btn, .shared-btn), .editor-modal .btn { border-radius: 999px; }
@@ -68,15 +70,24 @@
 .island-settings .line label { flex: 1; min-width: 0; color: var(--muted); font-size: 12px; }
 .island-settings .line input { display: block; border: none; background: var(--fill); border-radius: 12px; width: 100%; font-size: 17px; font-weight: 700; padding: 4px 10px; color: var(--ink); }
 .island-settings .avatar { width: 56px; aspect-ratio: 1; overflow: hidden; border-radius: 50%; }
+/* 调色板与设置共用小猫头像，静态岛景保留原插图。 */
+.isle-ui :is(.profile, .avatar) .cat-portrait { width: 100%; height: 100%; background: #ffda75; }
+.island-settings .line.coat-setting { display: grid; grid-template-columns: auto minmax(0, 312px); justify-content: space-between; }
+.island-settings .coat-setting small.static-coat-note { display: none; grid-column: 1 / -1; }
+.isle:has(.isle-stage.still) .coat-setting small.static-coat-note { display: block; }
+@media (max-width: 500px) {
+  .island-settings .line.coat-setting { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+}
 .isle-day { display: flex; flex-direction: column; gap: var(--gap); }
 .isle-day > * { flex-shrink: 0; min-width: 0; }
 .isle-day .month { margin: 12px 0 20px; }
 .isle-day .month button.marked { text-decoration: underline var(--aqua) 3px; text-underline-offset: 4px; }
 .isle-day .workout > span { min-width: 0; max-width: 65%; z-index: 1; }
 .isle-day .workout span > * { overflow: hidden; text-overflow: ellipsis; }
-.isle-day .habit-row { grid-template-columns: repeat(auto-fit, minmax(22%, 1fr)); }
-.isle-day .habit-row button { min-width: 0; }
-.isle-day .habit-row small { max-width: 100%; }
+.secondary-spaces summary { margin-top: 16px; padding-block: 12px; color: var(--muted); font-size: 14px; cursor: pointer; }
+.secondary-spaces .launcher { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; }
+.secondary-spaces .launcher button { height: 52px; flex-direction: row; border-radius: var(--radius-control); }
+.secondary-spaces .launcher span { width: 26px; }
 .isle-day :is(.life-panel, .tile, .home-report) { margin: 0; height: auto; width: 100%; min-width: 0; }
 .isle-day > details > summary { padding: 8px 0; cursor: pointer; color: var(--teal); font-weight: 600; font-size: 14px; }
 .isle-day .home-ver { margin: 0; text-align: center; }
@@ -135,6 +146,7 @@
 .isle .module-view .habit-record .acts { top: 14px; transform: none; }
 .isle .habit-record .top { padding-right: 94px; }
 @media (min-width: 901px) {
+  .isle .dock { max-width: 640px; }
   .isle.expanded .module-view .mod-layout { grid-template-columns: minmax(0, 1fr) 280px; }
   .isle .workout-focus .focus-heading { display: grid; gap: 12px; grid-template-columns: minmax(0,1fr) auto; align-items: center; margin: 16px 0 0; }
   .isle .workout-focus .focus-head { margin: 0; height: auto; }

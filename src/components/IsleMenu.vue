@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, nextTick } from 'vue';
 import { X, ChartSpline, BicepsFlexed, Settings, Search, ChevronRight } from 'lucide-vue-next';
-import { spaces, spaceByKey } from '../lib/isle.js';
+import { spaces, spaceByKey, quickKeys, secondaryKeys } from '../lib/isle.js';
 import { sticker } from '../lib/isle-art.js';
 import { getData } from '../lib/store.js';
 import { openEditor } from '../lib/editor.js';
@@ -14,14 +14,15 @@ const router = useRouter();
 const dialog = ref(null), mode = ref('menu'), query = ref(''), input = ref(null);
 const titles = { menu: '所有空间', add: '快速记录', find: '搜索小岛' };
 const icons = { insight: ChartSpline, exerciseAtlas: BicepsFlexed, settings: Settings };
-const quickKeys = ['todo', 'note', 'sport', 'hot', 'checkin', 'read', 'money'];
+const searchableKeys = [...quickKeys, ...secondaryKeys];
+const primarySpaces = spaces.filter(space => !secondaryKeys.includes(space.key));
 const matches = computed(() => {
   props.revision;
   const text = query.value.trim().toLocaleLowerCase();
   if (!text || mode.value !== 'find') return [];
   const data = getData();
   const results = [];
-  for (const key of quickKeys) {
+  for (const key of searchableKeys) {
     for (const item of data[key] || []) {
       if (item.deleted_at) continue;
       const label = [item.title, item.content, item.note, item.group, item.category, item.date, item.exercises?.map(entry => entry.name).join(' ')].filter(Boolean).join(' · ');
@@ -30,11 +31,15 @@ const matches = computed(() => {
   }
   for (const item of exercises) {
     const label = [item.name, item.bodyPart, item.equipment].join(' · ');
-    if (label.toLocaleLowerCase().includes(text)) results.push({ key: 'exerciseAtlas', item, label });
+    if ([label, ...(item.searchTerms || [])].some(term => term.toLocaleLowerCase().includes(text))) results.push({ key: 'exerciseAtlas', item, label });
   }
   return results;
 });
-const available = computed(() => mode.value === 'add' ? quickKeys.map(key => spaceByKey[key]) : spaces.filter(space => (space.title + space.label).includes(query.value.trim())));
+const available = computed(() => {
+  if (mode.value === 'add') return quickKeys.map(key => spaceByKey[key]);
+  const text = query.value.trim();
+  return text ? spaces.filter(space => (space.title + space.label).includes(text)) : primarySpaces;
+});
 async function open(value) {
   query.value = '';
   mode.value = value;
@@ -64,6 +69,14 @@ defineExpose({ open, close: () => dialog.value?.close() });
           <span v-else v-html="sticker(space.key, 'menu')"></span>{{ mode === 'add' ? space.label : space.title }}
         </button>
       </div>
+      <details v-if="mode === 'menu'" class="secondary-spaces">
+        <summary>其他空间 · 习惯、阅读、账本、收藏</summary>
+        <div class="launcher">
+          <button v-for="key in secondaryKeys" :key="key" @click="choose(key)">
+            <span v-html="sticker(key, 'menu')"></span>{{ spaceByKey[key].title }}
+          </button>
+        </div>
+      </details>
       <div v-if="matches.length" class="records results">
         <button class="line" v-for="result in matches.slice(0, 50)" :key="result.key + result.item.id" @click="choose(result.key, result.item)">
           <span><small>{{ spaceByKey[result.key].label }}</small>{{ result.label }}</span><ChevronRight :size="17" />

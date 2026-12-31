@@ -5,14 +5,22 @@ import { setTimerTitle } from '../src/lib/page-title.js';
 import {hasAuthCallback,settleAuthCallback,cleanAuthCallbackUrl} from '../src/lib/route-auth.js';
 import {readFileSync} from 'node:fs';
 const make=()=>createAppRouter({history:createMemoryHistory(),componentFor:()=>({render(){return null;}})});
-test('all12 named module routes, home redirect, unknown routes and real exercise titles',async()=>{
- const router=make();assert.equal(moduleRoutes.length,12);
+test('named module routes, home redirect, unknown routes and real exercise titles',async()=>{
+ const router=make();assert.equal(moduleRoutes.length,13);
  await router.push('/');assert.equal(router.currentRoute.value.name,'home');
  for(const[name,path]of moduleRoutes){await router.push({name});assert.equal(router.currentRoute.value.meta.module,name);}
  await router.push('/exercises/pull_up?q=引体');assert.equal(router.currentRoute.value.params.exerciseId,'pull_up');assert.equal(router.currentRoute.value.query.q,'引体');assert.match(router.currentRoute.value.meta.title,/引体向上/);
  await router.push('/exercises/not-a-real-id');assert.equal(router.currentRoute.value.params.exerciseId,'not-a-real-id');
  await router.push('/missing/path');assert.equal(router.currentRoute.value.name,'notFound');
  await router.push('/exercise-atlas');assert.equal(router.currentRoute.value.name,'exerciseAtlas');
+});
+test('旧周报链接与新入口指向同一空间，阅读屋仍可直达', async () => {
+  const router = make();
+  await router.push('/read?tab=weekly');
+  assert.equal(router.currentRoute.value.fullPath, '/weekly');
+  assert.equal(router.currentRoute.value.meta.title, '周报');
+  await router.push('/read');
+  assert.equal(router.currentRoute.value.meta.title, '阅读屋');
 });
 test('猫屿标签页使用空间标题，跨页计时结束后恢复当前页', async t => {
   const router = make();

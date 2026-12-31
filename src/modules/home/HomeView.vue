@@ -19,7 +19,7 @@ import WeatherMasthead from "../../components/WeatherMasthead.vue";
 import IsleCalendar from '../../components/IsleCalendar.vue';
 import { face, sticker } from '../../lib/isle-art.js';
 import { trainingNames, weekNames } from '../../lib/isle.js';
-import { Activity, ArrowRight, BookOpen, CalendarDays, Cat, ChartNoAxesColumn, Check, ChevronRight, Droplets, Plus } from 'lucide-vue-next';
+import { ArrowRight, CalendarDays, Check, Plus } from 'lucide-vue-next';
 import Toast from "../../lib/toast.js";
 
 const emit = defineEmits(["navigate"]);
@@ -28,7 +28,6 @@ const root = ref(null), revision = ref(0), currentDay = ref(today());
 
 const calendar = ref(null), selected = ref(today()), weather = inject('isle-weather');
 const moods = ['低落', '疲惫', '平静', '开心', '超棒'];
-const habitIcons = [Droplets, Activity, Cat, BookOpen];
 const order = computed(() => { revision.value; return visibleHomeOrder(getData().__homeOrder, DEFAULT_HOME_ORDER); });
 const week = computed(() => weekDates(new Date(selected.value + 'T12:00:00')));
 const selectedToday = computed(() => selected.value === currentDay.value);
@@ -38,7 +37,6 @@ const marked = computed(() => {
   revision.value;
   return new Set((getData().todo || []).filter(item => !item.deleted_at).map(item => taskDate(item, currentDay.value)));
 });
-const habits = computed(() => { revision.value; return (getData().checkin || []).filter(item => !item.deleted_at); });
 const moodIndex = computed(() => weekDates(new Date(currentDay.value + 'T12:00:00')).indexOf(selected.value));
 const mood = computed(() => { revision.value; return readTrend()[moodIndex.value]; });
 const training = computed(() => {
@@ -61,12 +59,6 @@ function openTraining() {
 }
 watch(currentDay, (date, previous) => { if (selected.value === previous) selected.value = date; });
 function addTask() { openEditor('todo', null, { date: selected.value }); }
-function toggleHabit(item) {
-  const log = { ...item.log };
-  if (log[selected.value]) delete log[selected.value];
-  else log[selected.value] = true;
-  changeRecord('checkin', item, { log });
-}
 function toggleTask(item) { changeRecord('todo', item, { done: !item.done }); }
 function go(key) { emit('navigate', key); }
 function data() { return getData(); }
@@ -148,7 +140,6 @@ onBeforeUnmount(() => { mounted = false; unsubscribe?.(); clearInterval(timer); 
     <div class="isle-ui">
       <div class="titlebar">
         <h2>我的一天</h2>
-        <button class="soft" @click="router.push({ name: 'read', query: { tab: 'weekly' } })"><ChartNoAxesColumn :size="17" />周报</button>
         <button class="mini" @click="calendar.open()" aria-label="日历"><CalendarDays :size="21" /></button>
       </div>
       <IsleCalendar ref="calendar" :current-day="currentDay" :selected="selected" :marked="marked" @select="selected = $event" />
@@ -174,17 +165,6 @@ onBeforeUnmount(() => { mounted = false; unsubscribe?.(); clearInterval(timer); 
           </div>
           <button class="soft full" v-if="tasks.length > 4" @click="go('todo')">全部 {{ tasks.length }} 件事项 <ArrowRight :size="16" /></button>
           <button v-if="!tasks.length" class="empty" @click="addTask">这天还没安排，添加一件事</button>
-        </section>
-        <section v-if="selected <= currentDay && habits.length" class="today-checks">
-          <div class="rowhead">
-            <button @click="go('checkin')"><h3>习惯打卡</h3><span class="count">{{ habits.filter(item => item.log?.[selected]).length }} / {{ habits.length }}</span></button>
-            <button class="mini" @click="go('checkin')" aria-label="全部习惯"><ChevronRight :size="19" /></button>
-          </div>
-          <div class="habit-row">
-            <button v-for="(habit,index) in habits.slice(0,4)" :key="habit.id" :aria-pressed="!!habit.log?.[selected]" :class="{ hit: habit.log?.[selected] }" :data-color="index" :title="habit.title" @click="toggleHabit(habit)">
-              <span><component :is="habitIcons[index]" :size="23" /><i><Check :size="10" :stroke-width="4" /></i></span><small>{{ habit.title }}</small>
-            </button>
-          </div>
         </section>
         <button v-if="!selectedToday" class="soft full" @click="selected = currentDay">回到今天</button>
       </div>

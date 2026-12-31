@@ -1,21 +1,25 @@
 <script setup>
-import { computed, ref, watch, provide, onMounted, onBeforeUnmount } from 'vue';
-import { ArrowLeft, ChartSpline, Compass, EyeOff, History, LayoutGrid, MapPin, Maximize, Maximize2, Minimize, Minimize2, Moon, Pause, Play, Plus, Search, Sun, Timer } from 'lucide-vue-next';
+import { computed, ref, watch, provide, nextTick, onMounted, onBeforeUnmount } from 'vue';
+import { ArrowLeft, ChartSpline, Compass, EyeOff, History, LayoutGrid, MapPin, Maximize, Maximize2, Minimize, Minimize2, Moon, Palette, Pause, Play, Plus, Search, Sun, Timer } from 'lucide-vue-next';
 import { useRoute } from 'vue-router';
 import { CONFIG } from '../lib/config.js';
 import { getData, subscribe } from '../lib/store.js';
 import { sticker } from '../lib/isle-art.js';
 import { desktopDock, mobileDock, spaceByKey, spaceSummary } from '../lib/isle.js';
+import { catCoat } from '../lib/cat-coats.js';
 import { localDateKey, pad2 } from '../lib/utils.js';
 import { openEditor } from '../lib/editor.js';
 import { ensurePomodoroController, pomo } from '../lib/pomodoro.js';
 import IsleScene from './IsleScene.vue';
 import IsleMenu from './IsleMenu.vue';
+import CatPortrait from './CatPortrait.vue';
+import CatCoatOptions from './CatCoatOptions.vue';
 
 const props = defineProps({ page: String, avatar: String });
 const emit = defineEmits(['navigate', 'avatar']);
 const route = useRoute();
 const scene = ref(null), menu = ref(null), sheet = ref(null);
+const coatOpen = ref(false), coatButton = ref(null), coatPicker = ref(null), preview = ref('');
 const wide = ref(false), expanded = ref(false), revision = ref(0), now = ref(new Date());
 const weather = ref('');
 provide('isle-weather', weather);
@@ -33,13 +37,33 @@ function preferences() {
 }
 const saved = preferences();
 const night = ref(!!saved.night), markers = ref(saved.markers !== false), animate = ref(saved.animate !== false);
+const coat = ref(catCoat(saved.coat).id);
 const nickname = ref(typeof saved.nickname === 'string' ? saved.nickname.slice(0, 12) : 'Jing');
 const name = computed(() => nickname.value.trim() || 'Jing');
 const motion = computed(() => animate.value && !prefersQuiet.value);
-watch([night, markers, animate, nickname], () => {
+watch([night, markers, animate, nickname, coat], () => {
   document.documentElement.dataset.isle = night.value ? 'night' : 'day';
-  try { localStorage.setItem(preferenceKey, JSON.stringify({ night: night.value, markers: markers.value, animate: animate.value, nickname: nickname.value })); } catch {}
+  try { localStorage.setItem(preferenceKey, JSON.stringify({ night: night.value, markers: markers.value, animate: animate.value, nickname: nickname.value, coat: coat.value })); } catch {}
 }, { immediate: true });
+// 试色只影响场景，收起浮层时恢复已确认的选择。
+function dismissCoats(restoreFocus = false) {
+  preview.value = '';
+  coatOpen.value = false;
+  if (restoreFocus) coatButton.value?.focus({ preventScroll: true });
+}
+async function toggleCoats() {
+  if (coatOpen.value) return dismissCoats();
+  coatOpen.value = true;
+  await nextTick();
+  coatPicker.value?.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+}
+function chooseCoat(id) {
+  coat.value = catCoat(id).id;
+  dismissCoats(coatOpen.value);
+}
+function closeCoatPicker(event) {
+  if (coatOpen.value && !event.target.closest?.('.coat-picker, .coat-button')) dismissCoats();
+}
 const dock = computed(() => (compact.value ? mobileDock : desktopDock).map(key => spaceByKey[key]));
 const active = computed(() => ({ exerciseAtlas: 'sport', insight: 'timeline' })[props.page] || props.page);
 const space = computed(() => spaceByKey[props.page]);
@@ -70,6 +94,7 @@ function go(key) {
 }
 watch([() => props.page, () => route.params.exerciseId], () => {
   menu.value?.close();
+  dismissCoats();
   wide.value = false;
   if (props.page === 'home') expanded.value = false;
   if (sheet.value) sheet.value.scrollTop = 0;
@@ -77,7 +102,11 @@ watch([() => props.page, () => route.params.exerciseId], () => {
 function shortcut(event) {
   if (event.defaultPrevented || event.isComposing || event.repeat || event.altKey || document.querySelector('dialog[open],.overlay,.app-dialog-overlay,.pomodoro-active,.record-image-viewer')) return;
   if (event.target.closest('input,textarea,select,[contenteditable]')) return;
-  if (event.key === 'Escape') { wide.value = expanded.value = false; return; }
+  if (event.key === 'Escape') {
+    if (coatOpen.value) dismissCoats(true);
+    else wide.value = expanded.value = false;
+    return;
+  }
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); menu.value.open('find'); }
   if (!event.metaKey && !event.ctrlKey && event.key === 'n') menu.value.open('add');
 }
@@ -86,6 +115,8 @@ onMounted(() => {
   unsubscribe = subscribe(() => revision.value++);
   timer = window.setInterval(() => { now.value = new Date(); }, 30000);
   window.addEventListener('keydown', shortcut);
+  document.addEventListener('pointerdown', closeCoatPicker);
+  document.addEventListener('focusin', closeCoatPicker);
   phone.addEventListener('change', screenChanged);
   reduced.addEventListener('change', screenChanged);
 });
@@ -93,6 +124,8 @@ onBeforeUnmount(() => {
   unsubscribe?.();
   clearInterval(timer);
   window.removeEventListener('keydown', shortcut);
+  document.removeEventListener('pointerdown', closeCoatPicker);
+  document.removeEventListener('focusin', closeCoatPicker);
   phone.removeEventListener('change', screenChanged);
   reduced.removeEventListener('change', screenChanged);
   delete document.documentElement.dataset.isle;
@@ -102,7 +135,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="isle" :class="{ night, wide, expanded, quiet: !motion, 'isle-inner': page !== 'home', nopins: !markers }" :data-space="page">
     <div class="isle-ui">
-      <IsleScene ref="scene" :page="page" :motion="motion" :night="night" :flowers="flowers" :focus="pomo.running" @navigate="go" />
+      <IsleScene ref="scene" :page="page" :motion="motion" :night="night" :flowers="flowers" :focus="pomo.running" :coat="preview || coat" @navigate="go" />
       <header class="headbar">
         <div class="lefthead">
           <button class="isle-logo" @click="go('home')" :aria-label="CONFIG.owner + '首页'">
@@ -118,13 +151,13 @@ onBeforeUnmount(() => {
           </div>
           <button class="glass" @click="menu.open('find')" title="搜索小岛  ⌘ K" aria-label="搜索小岛"><Search :size="20" /></button>
           <button class="glass" @click="night = !night" :aria-label="night ? '切到白天' : '切到夜晚'"><component :is="night ? Sun : Moon" :size="20" /></button>
-          <button class="profile" @click="go('settings')" aria-label="小岛设置"><img v-if="avatar" class="js-avatar" :src="avatar" alt="头像" /><span v-else v-html="sticker('profile', 'header')"></span></button>
+          <button class="profile" @click="go('settings')" aria-label="小岛设置"><img v-if="avatar" class="js-avatar" :src="avatar" alt="头像" /><CatPortrait v-else :coat="coat" /></button>
         </div>
       </header>
       <div class="hello" :key="page + wide">
         <template v-if="page === 'home' || wide">
-          <h1>{{ greeting }}，{{ name }}<span class="daylight" :class="{ moon: night }"></span></h1>
-          <p>{{ now.getMonth() + 1 }} 月 {{ now.getDate() }} 日　星期{{ '日一二三四五六'[now.getDay()] }}<template v-if="weather"><i></i>{{ weather }}</template></p>
+          <h1><span class="resident-greeting">{{ greeting }}，{{ name }}</span><span class="daylight" :class="{ moon: night }"></span></h1>
+          <p class="isle-date">{{ now.getMonth() + 1 }}月{{ now.getDate() }}日　星期{{ '日一二三四五六'[now.getDay()] }}<template v-if="weather"><i></i><span>{{ weather }}</span></template></p>
         </template>
         <template v-else>
           <button class="back" @click="go('home')"><ArrowLeft :size="17" />返回小岛</button>
@@ -134,6 +167,11 @@ onBeforeUnmount(() => {
       <div class="map-control glass">
         <button @click="scene.rotate(0)" title="恢复视角" aria-label="恢复视角"><Compass :size="20" /></button>
         <button v-if="page === 'home' || wide" @click="markers = !markers" :aria-label="markers ? '隐藏地标' : '显示地标'"><component :is="markers ? MapPin : EyeOff" :size="19" /></button>
+        <button v-if="page === 'home' || wide" ref="coatButton" class="coat-button" :aria-expanded="coatOpen" aria-haspopup="dialog" aria-label="切换小猫毛色" :title="`切换小猫毛色 · ${catCoat(coat).name}`" @click="toggleCoats"><Palette :size="19" /></button>
+        <div v-if="coatOpen" ref="coatPicker" class="coat-picker" role="dialog" aria-label="选择小猫毛色">
+          <div class="coat-picker-head"><strong>小猫毛色</strong><small>仅保存在本机</small></div>
+          <CatCoatOptions :coat="coat" @choose="chooseCoat" @preview="preview = $event" />
+        </div>
         <button @click="wide = !wide" :aria-label="wide ? '返回面板' : '纯净看岛'"><component :is="wide ? Minimize : Maximize" :size="18" /></button>
       </div>
       <nav class="dock" aria-label="空间导航" v-show="!wide">
@@ -156,9 +194,14 @@ onBeforeUnmount(() => {
             <button class="mini expand" @click="expanded = !expanded" :aria-label="expanded ? '缩小面板' : '放大面板'"><component :is="expanded ? Minimize2 : Maximize2" :size="18" /></button>
           </div>
           <section v-if="page === 'settings'" class="records island-settings">
-            <div class="line"><button class="avatar" aria-label="点击更换头像" @click="emit('avatar')"><img v-if="avatar" :src="avatar" alt="头像"><span v-else v-html="sticker('profile')"></span></button>
+            <div class="line"><button class="avatar" aria-label="点击更换头像" @click="emit('avatar')"><img v-if="avatar" :src="avatar" alt="头像"><CatPortrait v-else :coat="coat" /></button>
               <label>小岛居民<input v-model="nickname" placeholder="Jing" maxlength="12" aria-label="昵称" /></label>
               <button class="soft" @click="emit('avatar')">换头像</button>
+            </div>
+            <div class="line coat-setting">
+              <span>小猫毛色</span>
+              <CatCoatOptions :coat="coat" @choose="chooseCoat" @preview="preview = $event" />
+              <small class="static-coat-note">当前是静态岛景，毛色仅在默认头像上显示。</small>
             </div>
             <button v-for="setting in [{ label: '夜晚模式', on: night, flip: () => night = !night }, { label: '岛上地标', on: markers, flip: () => markers = !markers }, { label: '小岛动画', on: animate, flip: () => animate = !animate }]" :key="setting.label" class="line" role="switch" :aria-checked="setting.on" @click="setting.flip()"><span>{{ setting.label }}</span><i class="switch"></i></button>
             <small>外观偏好保存在此设备上。{{ prefersQuiet ? '系统已开启减少动态效果。' : '' }}</small>

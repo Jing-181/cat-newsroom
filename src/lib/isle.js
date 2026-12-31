@@ -6,12 +6,16 @@ export const spaces = [
   ['checkin', '习惯', '习惯花园', '每天浇一点水'], ['read', '阅读', '阅读屋', '慢慢读一本书'],
   ['sport', '运动', '训练场', '动起来'], ['money', '账本', '小岛账本', '收支小记'],
   ['note', '随记', '随记', '留住这一刻'], ['hot', '收藏', '我的收藏', '灵感收集箱'],
+  ['weekly', '周报', '周报', '回看这一周'],
   ['timeline', '回顾', '生活时间线', '这一路的足迹'], ['insight', '洞察', '生活洞察', '这一周的你'],
   ['exerciseAtlas', '图鉴', '运动图鉴', '探索新动作'], ['settings', '设置', '小岛设置', '你的私人小岛'],
 ].map(([key, label, title, greeting]) => ({ key, label, title, greeting }));
 export const spaceByKey = Object.fromEntries(spaces.map(space => [space.key, space]));
-export const desktopDock = ['home', 'todo', 'checkin', 'read', 'sport', 'money', 'note', 'hot', 'timeline'];
-export const mobileDock = ['home', 'todo', 'sport', 'note', 'timeline'];
+// 只调整入口，收起的空间仍参与搜索、备份与同步。
+export const secondaryKeys = ['checkin', 'read', 'money', 'hot'];
+export const quickKeys = ['todo', 'sport', 'note'];
+export const mobileDock = ['home', ...quickKeys, 'weekly'];
+export const desktopDock = [...mobileDock, 'timeline'];
 export const trainingNames = { chest: '胸部力量', back: '背部力量', legs: '腿部力量', shoulders: '肩部力量', arms: '手臂力量', full_body: '全身训练', cardio: '有氧恢复' };
 export const weekNames = ['一', '二', '三', '四', '五', '六', '日'];
 
@@ -40,6 +44,7 @@ export function spaceSummary(key, data, date) {
   if (key === 'todo') return `${records.filter(item => !item.done).length} 件待办 · ${records.filter(item => item.done).length} 件完成`;
   if (key === 'checkin') return `今天打卡 ${records.filter(item => item.log?.[date]).length} / ${records.length} 项`;
   if (key === 'read') return `书架里有 ${records.length} 本书`;
+  if (key === 'weekly') return '周一全览 · 周运动复盘';
   if (key === 'note') return `写下了 ${records.length} 条随记`;
   if (key === 'hot') return `收藏了 ${records.length} 条灵感`;
   if (key === 'money') return `本月记了 ${records.filter(item => item.date?.slice(0, 7) === date.slice(0, 7)).length} 笔`;
