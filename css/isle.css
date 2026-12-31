@@ -239,9 +239,11 @@ to{opacity:1;transform:translateY(0)}
 .isle-inner .isle-content{overflow-wrap:anywhere}
 .isle-inner .isle-content>:is(.tools-row,.types,.tabs,.hero,.metrics,.record-header,.bottom-tabs,.spend,.task-group),:where(.isle-ui) .isle-inside :is(.types,.set-tabs,.hero),:where(.isle-ui) .isle-inside>section{margin-bottom:18px}
 :where(.isle-ui) .tools-row{gap:14px}
-:where(.isle-ui) .search{display:flex;align-items:center;height:44px;padding:0 14px;color:var(--muted);gap:10px;border-radius:16px;flex:1;min-width:0}
-:where(.isle-ui) .search input{width:100%;min-width:0;outline:none;background:none;border:none;color:var(--ink)}
-:where(.isle-ui) .search:focus-within{box-shadow:0 0 0 2px #2bbda8}
+/* 搜索框只有外层承担焦点描边，避免内外轮廓叠加。 */
+:where(.isle-ui) .search{display:flex;align-items:center;height:46px;padding:0 14px;color:var(--muted);gap:10px;border:1px solid var(--line);border-radius:var(--radius-control);flex:1;min-width:0;background:var(--fill);transition:border-color var(--dur-fast) var(--ease-out),box-shadow var(--dur-fast) var(--ease-out)}
+:where(.isle-ui) .search input[type=search]{box-sizing:border-box;width:100%;min-width:0;height:auto;min-height:0;padding:0;outline:0!important;border:0!important;border-radius:0;background:transparent;box-shadow:none!important;color:var(--ink);appearance:none}
+:where(.isle-ui) .search input[type=search]::-webkit-search-cancel-button{filter:grayscale(1);opacity:.55}
+:where(.isle-ui) .search:focus-within{border-color:var(--teal);box-shadow:0 0 0 3px color-mix(in srgb,var(--teal) 15%,transparent)}
 :where(.isle-ui) .tabs,:where(.isle-ui) .types,:where(.isle-ui) .actions,:where(.isle-ui) .set-tabs,:where(.isle-ui) .spend,:where(.isle-ui) .record-header,:where(.isle-ui) .weekbar{gap:8px;flex-wrap:wrap}
 :where(.isle-ui) .tabs,:where(.isle-ui) .set-tabs{background:var(--fill);padding:4px;gap:3px;border-radius:18px;width:fit-content;max-width:100%}
 :where(.isle-ui) .tabs button,:where(.isle-ui) .types button,:where(.isle-ui) .set-tabs button,:where(.isle-ui) .month button{padding:0 15px;min-height:35px;border-radius:14px;font-size:14px;flex:1}
@@ -377,6 +379,12 @@ to{opacity:1;transform:translateY(0)}
 :where(.isle-ui) .launcher{margin-top:14px;gap:8px}
 :where(.isle-ui) .launcher button{background:var(--fill);flex-direction:column;border-radius:18px;height:94px;font-size:14px;gap:6px}
 :where(.isle-ui) .launcher span{width:40px;line-height:0}
+:where(.isle-ui) .launcher.game-shortcuts{grid-template-columns:repeat(3,minmax(0,1fr))}
+:where(.isle-ui) .launcher.game-shortcuts button{height:52px;flex-direction:row;gap:6px;border-radius:var(--radius-control);font-size:clamp(12px,3.6vw,14px);white-space:nowrap}
+:where(.isle-ui) .game-shortcuts span{width:28px}
+@media(max-width:420px){
+ :where(.isle-ui) .launcher.game-shortcuts button{height:66px;flex-direction:column;gap:2px;font-size:12px;padding:0}
+}
 :where(.isle-ui) .month{align-items:center;text-align:center;gap:6px}
 :where(.isle-ui) .month button{min-width:0;padding:0;height:42px}
 :where(.isle-ui) .month .today{box-shadow:0 0 0 2px var(--aqua)}

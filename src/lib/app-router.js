@@ -17,6 +17,9 @@ export const moduleRoutes = [
   ['note', '/note', () => import('../modules/note/NoteView.vue')],
   ['hot', '/hot', () => import('../modules/hot/HotView.vue')],
   ['settings', '/settings', () => import('../modules/settings/SettingsView.vue')],
+  ['games', '/games', () => import('../modules/games/GamesView.vue')],
+  ['plane', '/games/plane', () => import('../modules/games/PlaneShooterView.vue')],
+  ['tank', '/games/tank', () => import('../modules/games/TankShooterView.vue')],
   ['exerciseAtlas', '/exercises/:exerciseId?', () => import('../modules/workout/ExerciseAtlasView.vue')],
 ].map(([name, path, component]) => [name, path, spaceByKey[name].title, component]);
 export function routerBase(base, location) {

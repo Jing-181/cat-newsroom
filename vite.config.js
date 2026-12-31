@@ -33,6 +33,8 @@ export default defineConfig({
           // 共享层（lib/components）打进一个共享 chunk，业务模块 chunk 再引用它
           // 隔离回归入口只加载纯领域/表单模块，不能被 shared 带入 store/auth 副作用。
           if (/\/src\/lib\/(workout-metrics|workout|workout-view|workout-catalog|workout-free|workout-plan|critters|isle|isle-art|icons|utils)\.js$/.test(id)) return "metrics-core";
+          // 只在游乐场路由加载游戏规则，主站无需下载战斗和合成逻辑。
+          if (/\/src\/lib\/(game-2048|plane-shooter|tank-shooter)\.js$/.test(id)) return "games";
           if (id.includes("/src/lib/") || id.includes("/src/components/")) return "shared";
           if (id.includes("/src/modules/")) return id.split("/src/modules/")[1].split("/")[0];
         },

@@ -8,11 +8,16 @@ export const spaces = [
   ['note', '随记', '随记', '留住这一刻'], ['hot', '收藏', '我的收藏', '灵感收集箱'],
   ['weekly', '周报', '周报', '回看这一周'],
   ['timeline', '回顾', '生活时间线', '这一路的足迹'], ['insight', '洞察', '生活洞察', '这一周的你'],
+  ['games', '游戏', '猫屿游乐场', '轻松玩一局'],
+  ['plane', '飞机大战', '猫屿空战', '躲开风暴'],
+  ['tank', '坦克大战', '猫屿坦克', '守住猫屋'],
   ['exerciseAtlas', '图鉴', '运动图鉴', '探索新动作'], ['settings', '设置', '小岛设置', '你的私人小岛'],
 ].map(([key, label, title, greeting]) => ({ key, label, title, greeting }));
 export const spaceByKey = Object.fromEntries(spaces.map(space => [space.key, space]));
 // 只调整入口，收起的空间仍参与搜索、备份与同步。
-export const secondaryKeys = ['checkin', 'read', 'money', 'hot'];
+export const secondaryKeys = ['checkin', 'read', 'money', 'hot', 'games'];
+export const searchOnlyKeys = ['plane', 'tank'];
+export const arcadeKeys = ['games', ...searchOnlyKeys];
 export const quickKeys = ['todo', 'sport', 'note'];
 export const mobileDock = ['home', ...quickKeys, 'weekly'];
 export const desktopDock = [...mobileDock, 'timeline'];
@@ -50,6 +55,7 @@ export function spaceSummary(key, data, date) {
   if (key === 'money') return `本月记了 ${records.filter(item => item.date?.slice(0, 7) === date.slice(0, 7)).length} 笔`;
   if (key === 'timeline') return '随记 · 收藏 · 训练';
   if (key === 'exerciseAtlas') return '按肌群、器械找动作';
+  if (key === 'games') return '猫窝 2048 · 猫屿空战 · 猫屿坦克';
   if (key === 'insight') return '心情与模块概况';
   if (key === 'settings') return '外观、账号与备份';
   return '';

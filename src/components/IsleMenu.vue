@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, nextTick } from 'vue';
 import { X, ChartSpline, BicepsFlexed, Settings, Search, ChevronRight } from 'lucide-vue-next';
-import { spaces, spaceByKey, quickKeys, secondaryKeys } from '../lib/isle.js';
+import { spaces, spaceByKey, quickKeys, secondaryKeys, searchOnlyKeys, arcadeKeys } from '../lib/isle.js';
 import { sticker } from '../lib/isle-art.js';
 import { getData } from '../lib/store.js';
 import { openEditor } from '../lib/editor.js';
@@ -14,8 +14,11 @@ const router = useRouter();
 const dialog = ref(null), mode = ref('menu'), query = ref(''), input = ref(null);
 const titles = { menu: '所有空间', add: '快速记录', find: '搜索小岛' };
 const icons = { insight: ChartSpline, exerciseAtlas: BicepsFlexed, settings: Settings };
-const searchableKeys = [...quickKeys, ...secondaryKeys];
-const primarySpaces = spaces.filter(space => !secondaryKeys.includes(space.key));
+// 游戏独立保存在本机，搜索只匹配入口，不读取生活记录。
+const searchableKeys = [...quickKeys, ...secondaryKeys.filter(key => key !== 'games')];
+const primarySpaces = spaces.filter(space => !secondaryKeys.includes(space.key) && !searchOnlyKeys.includes(space.key));
+const gameShortcuts = arcadeKeys.map(key => spaceByKey[key]);
+const aliases = { games: '猫窝 2048 合成', plane: '游戏 战机', tank: '游戏 守岛 猫屋 防守' };
 const matches = computed(() => {
   props.revision;
   const text = query.value.trim().toLocaleLowerCase();
@@ -38,7 +41,8 @@ const matches = computed(() => {
 const available = computed(() => {
   if (mode.value === 'add') return quickKeys.map(key => spaceByKey[key]);
   const text = query.value.trim();
-  return text ? spaces.filter(space => (space.title + space.label).includes(text)) : primarySpaces;
+  if (!text || mode.value === 'menu') return primarySpaces;
+  return spaces.filter(space => [space.title, space.label, aliases[space.key]].some(label => label?.includes(text)));
 });
 async function open(value) {
   query.value = '';
@@ -62,7 +66,10 @@ defineExpose({ open, close: () => dialog.value?.close() });
   <dialog ref="dialog" aria-labelledby="isle-menu-title" @click.self="dialog.close()">
     <div class="isle-inside">
       <div class="titlebar"><h2 id="isle-menu-title">{{ titles[mode] }}</h2><button class="mini" aria-label="关闭" @click="dialog.close()"><X :size="20" /></button></div>
-      <label v-if="mode === 'find'" class="search"><Search :size="18" /><input ref="input" type="search" v-model="query" placeholder="搜索空间、记录或动作" aria-label="搜索空间、记录或动作" /></label>
+      <label v-if="mode === 'find'" class="search"><Search :size="18" /><input ref="input" type="search" v-model="query" placeholder="搜索空间、记录或游戏" aria-label="搜索空间、记录、动作或游戏" /></label>
+      <div v-if="mode === 'find' && !query.trim()" class="launcher game-shortcuts" aria-label="游戏快捷入口">
+        <button v-for="game in gameShortcuts" :key="game.key" @click="choose(game.key)"><span v-html="sticker(game.key, 'shortcut')"></span>{{ game.key === 'games' ? '猫窝 2048' : game.title }}</button>
+      </div>
       <div class="launcher" v-if="available.length">
         <button v-for="space in available" :key="space.key" @click="choose(space.key)">
           <component v-if="icons[space.key]" :is="icons[space.key]" :size="33" />
@@ -70,7 +77,7 @@ defineExpose({ open, close: () => dialog.value?.close() });
         </button>
       </div>
       <details v-if="mode === 'menu'" class="secondary-spaces">
-        <summary>其他空间 · 习惯、阅读、账本、收藏</summary>
+        <summary>其他空间 · 习惯、阅读、账本、收藏、游戏</summary>
         <div class="launcher">
           <button v-for="key in secondaryKeys" :key="key" @click="choose(key)">
             <span v-html="sticker(key, 'menu')"></span>{{ spaceByKey[key].title }}

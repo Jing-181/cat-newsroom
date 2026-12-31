@@ -26,7 +26,7 @@ export const CONFIG = {
   slogan: "Neko Isle",
   get siteTitle() { return `${this.owner} · ${this.slogan}`; },
   // 应用版本：首页可显示，个人配置页可控制显示与否（发布新功能时手动 bump）
-  APP_VERSION: "2.30.0",
+  APP_VERSION: "2.31.0",
 
   // 每日一句（一周七天各一句，按星期轮换：周一→周日）
   quotes: [

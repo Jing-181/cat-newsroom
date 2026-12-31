@@ -6,7 +6,7 @@ import {hasAuthCallback,settleAuthCallback,cleanAuthCallbackUrl} from '../src/li
 import {readFileSync} from 'node:fs';
 const make=()=>createAppRouter({history:createMemoryHistory(),componentFor:()=>({render(){return null;}})});
 test('named module routes, home redirect, unknown routes and real exercise titles',async()=>{
- const router=make();assert.equal(moduleRoutes.length,13);
+ const router=make();assert.equal(moduleRoutes.length,16);
  await router.push('/');assert.equal(router.currentRoute.value.name,'home');
  for(const[name,path]of moduleRoutes){await router.push({name});assert.equal(router.currentRoute.value.meta.module,name);}
  await router.push('/exercises/pull_up?q=引体');assert.equal(router.currentRoute.value.params.exerciseId,'pull_up');assert.equal(router.currentRoute.value.query.q,'引体');assert.match(router.currentRoute.value.meta.title,/引体向上/);

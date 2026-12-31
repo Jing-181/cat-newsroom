@@ -5,7 +5,7 @@ import { useRoute } from 'vue-router';
 import { CONFIG } from '../lib/config.js';
 import { getData, subscribe } from '../lib/store.js';
 import { sticker } from '../lib/isle-art.js';
-import { desktopDock, mobileDock, spaceByKey, spaceSummary } from '../lib/isle.js';
+import { arcadeKeys, desktopDock, mobileDock, spaceByKey, spaceSummary } from '../lib/isle.js';
 import { catCoat } from '../lib/cat-coats.js';
 import { localDateKey, pad2 } from '../lib/utils.js';
 import { openEditor } from '../lib/editor.js';
@@ -67,6 +67,7 @@ function closeCoatPicker(event) {
 const dock = computed(() => (compact.value ? mobileDock : desktopDock).map(key => spaceByKey[key]));
 const active = computed(() => ({ exerciseAtlas: 'sport', insight: 'timeline' })[props.page] || props.page);
 const space = computed(() => spaceByKey[props.page]);
+const inArcade = computed(() => arcadeKeys.includes(props.page));
 const date = computed(() => localDateKey(now.value));
 const greeting = computed(() => {
   const hour = now.value.getHours();
@@ -135,7 +136,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="isle" :class="{ night, wide, expanded, quiet: !motion, 'isle-inner': page !== 'home', nopins: !markers }" :data-space="page">
     <div class="isle-ui">
-      <IsleScene ref="scene" :page="page" :motion="motion" :night="night" :flowers="flowers" :focus="pomo.running" :coat="preview || coat" @navigate="go" />
+      <IsleScene ref="scene" :page="page" :motion="motion && !inArcade" :night="night" :flowers="flowers" :focus="pomo.running" :coat="preview || coat" @navigate="go" />
       <header class="headbar">
         <div class="lefthead">
           <button class="isle-logo" @click="go('home')" :aria-label="CONFIG.owner + '首页'">
@@ -181,7 +182,8 @@ onBeforeUnmount(() => {
       </nav>
       <IsleMenu ref="menu" :revision="revision" @navigate="go" />
     </div>
-    <main ref="sheet" class="isle-sheet" v-show="!wide" :class="{ 'home-sheet': page === 'home' }">
+    <!-- 游乐场用顶层对话框，暂停背后的岛景并收起空面板。 -->
+    <main ref="sheet" class="isle-sheet" v-show="!wide && !inArcade" :class="{ 'home-sheet': page === 'home' }">
       <div class="isle-content">
         <div v-if="space && !['home','sport'].includes(page)" class="isle-ui">
           <div class="titlebar">
