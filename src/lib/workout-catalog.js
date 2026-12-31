@@ -33,11 +33,11 @@ const BADGE = {
   incline_dumbbell_curl:"上斜弯", reverse_curl:"反握弯", wrist_curl:"腕弯",
   skull_crusher:"仰卧",
   sit_up:"仰起", crunch:"卷腹", russian_twist:"转体", hanging_leg_raise:"举腿", cable_crunch:"绳卷",
-  side_plank:"侧板", ab_wheel:"健腹轮",
+  side_plank:"侧板", ab_wheel:"健腹轮", ab_bench_crunch:"板卷",
   dumbbell_front_raise:"前举", seated_cable_row_wide:"宽划",
   treadmill:"跑步", outdoor_run:"户外", bike:"单车", elliptical:"椭圆",
   rowing_machine:"船机", stair_climber:"爬楼", stretch:"拉伸",
-  incline_walk:"坡走", jump_rope:"跳绳", trail_run:"越野跑", badminton:"羽毛球",
+  incline_walk:"坡走", jump_rope:"跳绳", trail_run:"越野跑", outdoor_hike:"徒步", badminton:"羽毛球",
   incline_dumbbell_fly:"斜飞", smith_machine_bench_press:"史卧", one_arm_dumbbell_bench_press:"单卧",
   lat_pulldown_reverse:"反拉", t_bar_row:"T划", single_arm_cable_pulldown:"单拉", inverted_row:"反划",
   smith_machine_squat:"史蹲", single_leg_press:"单举", copenhagen_plank:"哥板", single_leg_calf_raise:"单提",
@@ -165,6 +165,14 @@ const exercises = [
   exercise("battle_rope", "战绳", ["cardio"], "心肺", "器械", { muscles:"心肺、肩带、核心、前臂", tips:"双脚与肩同宽屈膝，双手各握绳端。交替快速上下甩动形成波浪，保持核心收紧和呼吸节奏。每组 20-30 秒，避免只用手臂甩和腰部代偿。" }),
   exercise("swimming", "游泳", ["cardio"], "心肺", "有氧", { muscles:"心肺、肩带、背部、核心", tips:"先做肩颈和踝关节热身，以能持续的距离为主。自由泳注意换气节奏，蛙泳留意膝盖内侧。结束后拉伸肩背，避免空腹长距离。" }),
   exercise("stretch", "拉伸与泡沫轴", ["cardio"], "恢复", "恢复", { muscles:"全身筋膜与关节活动度", tips:"保持舒适牵拉感，不要弹震。每个位置平稳呼吸 20 到 30 秒。" }),
+  // 「卷腹机」也可能指配重器械，只用于检索候选，不能据此自动录入。
+  exercise("ab_bench_crunch", "腹直板卷腹", ["legs", "full_body"], "腹直肌", "自重", {
+    searchTerms: ["卷腹机"], muscles: "腹直肌、腹斜肌",
+    tips: "仰卧在腹直板上，下背贴稳板面。呼气收腹，卷起肩胛，吸气缓慢回落。避免拉扯颈部或借力坐起。按自重记录每组次数。",
+  }),
+  exercise("outdoor_hike", "户外徒步", ["cardio"], "心肺", "有氧", {
+    muscles: "心肺、臀腿、小腿、核心", tips: "按地形调整步幅，上坡放慢节奏，下坡注意落脚点。途中按需休息和补水。",
+  }),
 ];
 
 function forDay(day) {

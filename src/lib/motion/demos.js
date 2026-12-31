@@ -22,7 +22,7 @@ import { createDemoSkin } from './demo-skin.js';
 
 export const DEMO_STATUS = Object.freeze({ calibrated: '校准样片 · 待视觉验收', illustrative: '同类示意', unavailable: '暂无示范' });
 // Explicit unsupported inventory: adding a catalog entry requires a conscious demo decision.
-const unavailableIds = [];
+const unavailableIds = ['ab_bench_crunch', 'outdoor_hike'];
 const entry = (status, clip = null, skin = createDemoSkin, metadata = clip) => Object.freeze({ status, label: DEMO_STATUS[status], clip, skin,
   supportType: metadata?.supportType || (status === 'illustrative' ? 'simplified' : clip ? 'exact' : 'unavailable'),
   referenceStatus: metadata?.referenceStatus || (clip?.id === 'stairs' ? 'parent-verified-general-guidance' : metadata?.source ? 'source-listed-scope-in-docs' : 'pending'),

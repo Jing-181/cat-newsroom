@@ -6,11 +6,19 @@ import {resolveDemo} from '../src/lib/motion/demos.js';
 import {createDemoFigure} from '../src/lib/motion/index.js';
 import {svgNode,withSvgDocument} from './motion-svg-helpers.js';
 
-test('review pages preserve all104 catalog entries exactly once,8 per page, clamps invalid pages',()=>{
- const pages=Array.from({length:13},(_,i)=>reviewPage(i));
+test('review pages preserve catalog order, including a partial page without a demo',()=>{
+ const pages=Array.from({length:14},(_,index)=>reviewPage(index));
  assert.deepEqual(pages.flatMap(p=>p.items.map(i=>i.exercise.id)),exercises.map(e=>e.id));
- for(const p of pages){assert.equal(p.items.length,8);assert.equal(p.pageCount,13);for(const item of p.items){assert.equal(item.demo.clip,resolveDemo(item.exercise).clip);assert.deepEqual(item.frames.map(f=>f.phase),[0,.25,.5]);item.frames.forEach(f=>assert.equal(f.seconds,item.demo.clip.duration*f.phase));}}
- assert.equal(reviewPage(-3).page,0);assert.equal(reviewPage('nan').page,0);assert.equal(reviewPage(999).page,12);assert.equal(reviewPage(1.9).page,1);
+ for(const page of pages){
+  assert.equal(page.items.length,page.page===13?2:8);
+  assert.equal(page.pageCount,14);
+  for(const item of page.items){
+   assert.equal(item.demo.clip,resolveDemo(item.exercise).clip);
+   assert.deepEqual(item.frames.map(frame=>frame.phase),[0,.25,.5]);
+   item.frames.forEach(frame=>assert.equal(frame.seconds,(item.demo.clip?.duration??0)*frame.phase));
+  }
+ }
+ assert.equal(reviewPage(-3).page,0);assert.equal(reviewPage('nan').page,0);assert.equal(reviewPage(999).page,13);assert.equal(reviewPage(1.9).page,1);
 });
 
 test('staticTime uses actual resolver skin and requested sample time, never allocates player',()=>withSvgDocument(()=>{

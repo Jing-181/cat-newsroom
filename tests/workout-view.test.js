@@ -326,6 +326,45 @@ test("动作选择器提供本地搜索，选项带名称、部位和器械关�
   assert.match(html, /id="workout-exercise-create"/);
 });
 
+test("跨日搜索卷腹机可手选腹直板卷腹，自重组次与相近动作独立统计", () => {
+  const html = loadView().exerciseLibraryHtml("chest", []);
+  const options = [...html.matchAll(/data-add-exercise="([^"]+)"[^>]*data-search="([^"]+)"/g)];
+  const matches = options.filter(([, , text]) => text.includes("卷腹机"));
+  assert.deepEqual(matches.map(([, id]) => id), ["ab_bench_crunch"]);
+  const [, id, text] = matches[0];
+  assert.match(text, /腹直板卷腹 腹直肌 自重/);
+  const records = [];
+  const previous = workout.createSession("legs", new Date(2025, 0, 1));
+  for (const other of ["crunch", "sit_up", "cable_crunch"]) workout.addExercise(previous, other);
+  // 配重机和旧同名自定义记录都保留原 ID。
+  workout.addCustomExercise(previous, "配重卷腹机");
+  previous.exercises.forEach(entry => { entry.sets[0].reps = 30; });
+  previous.exercises.at(-1).sets[0].weight_kg = 25;
+  workout.addCustomExercise(previous, "腹直板卷腹");
+  previous.exercises.at(-1).sets[0].reps = 40;
+  workout.upsertSession(records, previous);
+  assert.equal(workout.previousPerformance(records, id), null);
+  const session = workout.createSession("full_body", new Date(2025, 0, 2));
+  workout.addExercise(session, id, records);
+  const [exercise] = session.exercises;
+  assert.equal(exercise.name, "腹直板卷腹");
+  assert.equal(exercise.angle, "");
+  assert.ok(workout.isBodyweight(exercise));
+  exercise.sets[0].reps = 12;
+  workout.addSet(session, 0);
+  exercise.sets[1].reps = 9;
+  const saved = workout.upsertSession(records, session);
+  assert.deepEqual(workout.calculateStats(saved), { hasStrength: true, exerciseCount: 1, setCount: 2, reps: 21, volume: 0 });
+  const counts = workout.trackedExercises(records).map(track => [track.exercise_id, track.setCount]);
+  assert.deepEqual(Object.fromEntries(counts), {
+    crunch: 1, sit_up: 1, cable_crunch: 1, custom_配重卷腹机: 1, custom_腹直板卷腹: 1, ab_bench_crunch: 2,
+  });
+  assert.deepEqual(workout.exerciseHistory(records, id).map(entry => entry.setCount), [2]);
+  const progress = workout.progressDigests(records).find(item => item.exercise_id === id);
+  assert.deepEqual(progress.series, [12]);
+  assert.equal(progress.unit, "次");
+});
+
 test("动作库补齐常见动作，训练日归属正确", () => {
   const ids = new Set(workout.catalog.exercises.map(item => item.id));
   ["incline_dumbbell_fly", "smith_machine_bench_press", "t_bar_row", "lat_pulldown_reverse", "single_leg_press", "copenhagen_plank", "arnold_press", "cable_hammer_curl", "dead_bug", "farmer_carry", "battle_rope"].forEach(id => assert.ok(ids.has(id), id));

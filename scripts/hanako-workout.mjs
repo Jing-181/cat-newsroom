@@ -61,7 +61,7 @@ const measurements = ['duration_seconds', 'distance_km', 'steps', 'jump_count', 
 function cardio(input, activity, split = false) {
   fields(input, split ? measurements : [...measurements, 'splits']);
   const allowed = ['duration_seconds'];
-  if (['outdoor_run', 'trail_run', 'treadmill', 'incline_walk', 'bike', 'elliptical', 'rowing_machine', 'swimming'].includes(activity)) allowed.push('distance_km');
+  if (['outdoor_run', 'trail_run', 'outdoor_hike', 'treadmill', 'incline_walk', 'bike', 'elliptical', 'rowing_machine', 'swimming'].includes(activity)) allowed.push('distance_km');
   if (['outdoor_run', 'trail_run', 'treadmill', 'incline_walk', 'stair_climber'].includes(activity)) allowed.push('steps', 'avg_step_rate_spm');
   if (activity === 'jump_rope') allowed.push('jump_count');
   if (activity === 'stair_climber') allowed.push('floors');
@@ -79,6 +79,19 @@ function cardio(input, activity, split = false) {
     for (const part of input.splits) cardio(part, activity, true);
   }
   return set;
+}
+
+// 口述的下限和近似值只留在私有来源指标及备注，不进入精确时长、配速或组指标。
+const hikeQualifiers = ['duration_gt_hours', 'elevation_gain_approx_above_m'];
+function hikeReport(input, report) {
+  check(input.source === 'reported' && input.primary === 'report' && Object.keys(input.devices).length === 1, 'device_mismatch');
+  fields(report, ['distance_km', 'duration_seconds', ...hikeQualifiers]);
+  const { duration_gt_hours: hours, elevation_gain_approx_above_m: gain, ...exact } = report;
+  check(!('duration_seconds' in exact && hours !== undefined), 'ambiguous_duration');
+  const notes = [];
+  if (hours !== undefined) notes.push(`耗时超过 ${positive(hours)} 小时`);
+  if (gain !== undefined) notes.push(`累计爬升约 ${positive(gain)} 米多一点`);
+  return { exact, note: notes.join('，') };
 }
 
 const loads = { total: '总重', hand: '每手', side: '每侧重量', assistance: '助力', bodyweight: '自重', unknown: '重量未报' };
@@ -123,12 +136,33 @@ function strength(set, exercise) {
   return { ...result, note: notes.join('，') };
 }
 
+// 仅开放本次自重卷腹更正，动作资料从库中取，不接受整项记录或重量。
+function benchCrunchPatch(change) {
+  fields(change, ['index', 'expected_id', 'id', 'sets']);
+  check(change.index === 4 && typeof change.expected_id === 'string' && change.expected_id.trim(), 'invalid_target');
+  const draft = { exercises: [] };
+  Workout.addExercise(draft, change.id);
+  const [exercise] = draft.exercises;
+  check(exercise?.exercise_id === 'ab_bench_crunch' && Workout.isBodyweight(exercise) && !Workout.isCardio(exercise), 'invalid_replacement');
+  check(Array.isArray(change.sets) && change.sets.length === 2, 'invalid_sets');
+  exercise.sets = change.sets.map(set => {
+    fields(set, ['reps', 'rep_basis', 'load_basis']);
+    check(set.reps === 15 && set.rep_basis === 'total' && set.load_basis === 'bodyweight', 'invalid_sets');
+    return strength(set, exercise);
+  });
+  exercise.planned_sets = exercise.sets.length;
+  const { id, note, ...replacement } = exercise;
+  return { index: change.index, expected_id: change.expected_id, exercise: replacement };
+}
+
 export function prepare(input, now = new Date()) {
-  const common = ['intent', 'event', 'date', 'source', 'correct', 'separate_from'];
+  const common = ['intent', 'event', 'date', 'source', 'correct'];
   const running = input && typeof input === 'object' && 'activity' in input;
   const allowed = running ? ['start', 'activity', 'devices', 'primary'] : ['duration_seconds', 'mood', 'assistant_fill_status'];
   if (!running && input?.intent !== 'correction') allowed.push('start', 'training_day', 'exercises');
-  fields(input, [...common, ...allowed]);
+  if (!running && input?.intent === 'correction' && 'replace_exercise' in input) {
+    fields(input, [...common, 'replace_exercise']);
+  } else fields(input, [...common, 'separate_from', ...allowed]);
   check(['completed', 'correction'].includes(input.intent), 'not_completed');
   check(typeof input.event === 'string' && /^[\w.-]{1,128}$/.test(input.event), 'missing_event');
   check(day(input.date) <= shanghai(now), 'future_date');
@@ -145,6 +179,11 @@ export function prepare(input, now = new Date()) {
 
   // 力量更正只准备补丁，确认目标与版本后再合并原记录。
   if (input.correct && !running) {
+    if ('replace_exercise' in input) {
+      check(input.source === 'reported', 'source_conflict');
+      return { id: input.correct.id, date: input.date, source: 'hanako:reported', updated_at: now.toISOString(),
+        replace_exercise: benchCrunchPatch(input.replace_exercise) };
+    }
     const values = strengthFields(input);
     return { id: input.correct.id, date: input.date, source: 'hanako:reported', ...values,
       duration_min: Math.round(values.source_metrics.duration_seconds / 60), updated_at: now.toISOString() };
@@ -165,7 +204,13 @@ export function prepare(input, now = new Date()) {
     check(typeof input.primary === 'string' && Object.hasOwn(input.devices, input.primary), 'choose_primary');
     for (const [device, values] of Object.entries(input.devices)) {
       check(device !== 'treadmill' || ['treadmill', 'incline_walk'].includes(input.activity), 'device_mismatch');
-      const set = cardio(values, input.activity);
+      let exact = values;
+      if (input.activity === 'outdoor_hike' && device === 'report' && hikeQualifiers.some(key => Object.hasOwn(values ?? {}, key))) {
+        const report = hikeReport(input, values);
+        exact = report.exact;
+        session.note = report.note;
+      }
+      const set = cardio(exact, input.activity);
       if (device === input.primary) Object.assign(exercise.sets[0], set);
     }
     session.title = exercise.name;
@@ -175,9 +220,12 @@ export function prepare(input, now = new Date()) {
     Object.assign(session, strengthFields(input));
     check(Array.isArray(input.exercises) && input.exercises.length, 'empty_exercises');
     for (const item of input.exercises) {
-      fields(item, ['id', 'sets']);
+      fields(item, ['id', 'name', 'sets']);
+      // 只接受一种明确标识，口头搜索词不能决定保存到哪条历史。
+      check(('id' in item) !== ('name' in item), 'ambiguous_exercise');
+      const exerciseId = 'id' in item ? item.id : catalog.exercises.find(entry => entry.name === item.name)?.id;
       const index = session.exercises.length;
-      Workout.addExercise(session, item.id);
+      Workout.addExercise(session, exerciseId);
       const exercise = session.exercises[index];
       check(exercise && !Workout.isCardio(exercise), 'unknown_or_duplicate_exercise');
       check(Array.isArray(item.sets) && item.sets.length, 'empty_sets');
@@ -190,7 +238,7 @@ export function prepare(input, now = new Date()) {
     }
   }
   if (session.source_metrics?.duration_seconds) session.duration_min = session.source_metrics.duration_seconds / 60;
-  else session.note = '时长未报';
+  else if (!session.source_metrics?.duration_gt_hours) session.note = [session.note, '时长未报'].filter(Boolean).join('，');
   return normalizeAgentWorkout(session, { now });
 }
 
@@ -252,7 +300,10 @@ function distinct(left, right) {
 }
 
 function shape(data) {
-  return data.exercises.map(exercise => ({ id: exercise.exercise_id, sets: Workout.recordedSets(exercise).map(set =>
+  // 同距离的徒步若口述限定不同，留给调用方核对，不能直接判为已存在。
+  return data.exercises.map(exercise => ({ id: exercise.exercise_id,
+    ...(exercise.exercise_id === 'outdoor_hike' && { qualifiers: hikeQualifiers.map(key => data.source_metrics?.[key]) }),
+    sets: Workout.recordedSets(exercise).map(set =>
     Object.fromEntries(['reps', 'weight_kg', 'duration_min', ...measurements].filter(key => set[key] !== '' && set[key] != null)
       .map(key => [key, set[key]]))) }));
 }
@@ -269,6 +320,10 @@ function correctSession(original, data) {
     && (original.training_day === 'cardio') === running
     && original.exercises.every(item => Workout.isCardio(item) === running), 'target_conflict');
   if (running) {
+    // 更正不能把徒步与其他有氧记录互相替换。
+    if ([...original.exercises, ...data.exercises].some(item => item.exercise_id === 'outdoor_hike')) {
+      check(original.exercises.length === 1 && original.exercises[0].exercise_id === data.exercises[0].exercise_id, 'target_conflict');
+    }
     data.created_at = original.created_at;
     for (const exercise of data.exercises) {
       const previous = original.exercises.find(item => item.exercise_id === exercise.exercise_id);
@@ -276,7 +331,20 @@ function correctSession(original, data) {
     }
     return data;
   }
-  // 力量更正以原记录为准，不重建动作组，也不覆盖其他指标或手写备注。
+  if (data.replace_exercise) {
+    const { index, expected_id, exercise } = data.replace_exercise;
+    const previous = original.exercises[index];
+    // 位置和旧动作 ID 必须同时吻合，不能仅凭末项或名称选中目标。
+    check(original.training_day === 'back' && original.exercises.length === index + 1
+      && previous?.exercise_id === expected_id && typeof previous.name === 'string' && previous.name.includes('卷腹')
+      && Workout.recordedSets(previous).length, 'target_conflict');
+    const ids = new Set(original.exercises.map(item => item.exercise_id));
+    check(ids.size === original.exercises.length && !ids.has(exercise.exercise_id), 'duplicate_exercise');
+    // 保留训练内实例 ID、备注和扩展字段。汇总沿用 Workout.calculateStats 按组计算。
+    const updated = { ...previous, ...exercise };
+    return { ...original, exercises: original.exercises.with(index, updated), updated_at: data.updated_at };
+  }
+  // 时长与状态更正不重建动作组，也不覆盖其他指标或手写备注。
   const metrics = original.source_metrics;
   check(metrics == null || (typeof metrics === 'object' && !Array.isArray(metrics)), 'target_conflict');
   const updated = { ...original, mood: data.mood, assistant_fill_status: data.assistant_fill_status,
@@ -296,7 +364,7 @@ async function verifyEstimates(input, data, cloud) {
       if (!cache.has(date)) cache.set(date, (await readDays(cloud, date, date)).filter(complete));
       const weight = set.load_basis === 'assistance' ? -set.weight_kg : set.weight_kg;
       const matches = cache.get(date).some(row => row.data.exercises.some(previous =>
-        previous.exercise_id === item.id && previous.equipment === data.exercises[index].equipment
+        previous.exercise_id === data.exercises[index].exercise_id && previous.equipment === data.exercises[index].equipment
         && Workout.recordedSets(previous).some(record => record.weight_kg === weight
           && record.note?.includes(loads[set.load_basis]) && !/推定|推算|估算|估计/.test(record.note))));
       check(matches, 'estimate_unverified');
@@ -363,6 +431,8 @@ export async function sync(input, cloud, root, preview = false) {
   try { await cloud.write(data, current); } catch { uncertain = true; }
   let row;
   try { row = await lookup(cloud, id); } catch { check(false, 'unverified'); }
-  check(row && complete(row) && isDeepStrictEqual(row.data, data), 'unverified');
+  // 条件 PATCH 可能没有命中任何行，仍须对照回读内容确认写入。
+  const changed = current && row && row.updated_at !== current.updated_at;
+  check(row && complete(row) && isDeepStrictEqual(row.data, data), changed ? 'concurrent_change' : 'unverified');
   return { status: uncertain ? 'recovered' : 'saved', id, verified: true, version: digest(row) };
 }

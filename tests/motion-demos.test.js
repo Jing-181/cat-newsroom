@@ -26,8 +26,10 @@ import { createFigure, createDemoFigure } from '../src/lib/motion/index.js';
 import { createPlayer } from '../src/lib/motion/player.js';
 import { readFileSync } from 'node:fs';
 
-test('all 104 catalog identities resolve explicitly, all104 registered samples enabled', () => {
-  assert.equal(exercises.length, 104);
+test('all catalog identities resolve explicitly, 104 samples enabled and two unavailable', () => {
+  assert.equal(exercises.length, 106);
+  assert.equal(resolveDemo('ab_bench_crunch').clip, null);
+  assert.equal(resolveDemo('outdoor_hike').clip, null);
   assert.deepEqual(Object.keys(DEMO_REGISTRY).sort(), exercises.map(e => e.id).sort());
   let supported = 0;
   for (const exercise of exercises) {

@@ -21,7 +21,7 @@ const demoLabel = demo => demo.label === DEMO_STATUS.calibrated ? statusLabels.c
 const filtered = computed(() => rows.filter(e =>
   (!equipment.value || e.equipment === equipment.value) &&
   (!status.value || e.demo.status === status.value) &&
-  `${e.name} ${e.muscles} ${e.bodyPart} ${e.equipment}`.toLowerCase().includes(query.value.trim().toLowerCase())));
+  [e.name, e.muscles, e.bodyPart, e.equipment, ...(e.searchTerms || [])].join(' ').toLowerCase().includes(query.value.trim().toLowerCase())));
 let cleanup = () => {};
 watch([selected, playing, figure], () => {
   cleanup(); cleanup = () => {};
@@ -42,7 +42,7 @@ function staticFigure(svg, exercise) {
 
 <template>
   <section class="exercise-atlas newsroom-components">
-    <header><h1>运动总览</h1><p>104 个动作的只读图鉴 · 动作知识沿用训练动作库</p></header>
+    <header><h1>运动总览</h1><p>{{ rows.length }} 个动作的只读图鉴 · 动作知识沿用训练动作库</p></header>
     <div class="atlas-filters">
       <label class="shared-field">搜索动作或肌群<input v-model="query" type="search" placeholder="名称、肌群、器械"></label>
       <label class="shared-field">器械<select v-model="equipment"><option value="">全部器械</option><option v-for="item in equipmentOptions" :key="item">{{ item }}</option></select></label>

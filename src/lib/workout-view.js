@@ -708,7 +708,7 @@ function exerciseLibraryHtml(selectedDay, selectedExercises, customExercises = [
       <div class="lib-scroll"><div class="exercise-library dialog-library">${library.map(item => {
         const added = selectedIds.has(item.id);
         const count = counts.get(item.id) || 0;
-        const haystack = `${item.name} ${item.bodyPart} ${item.equipment}`.toLowerCase();
+        const haystack = [item.name, item.bodyPart, item.equipment, ...(item.searchTerms || [])].join(' ').toLowerCase();
         // 不属于当天训练日的动作标出它属于哪天，跨日直接选的时候心里有数。
         const otherDays = isToday(item) ? "" : item.trainingDays.map(dayId => WorkoutCatalog.trainingDays.find(day => day.id === dayId)?.name || "").filter(Boolean).join("/");
         return `<button type="button" class="exercise-option ${added ? "is-added" : ""}" data-add-exercise="${item.id}"${recommended.has(item.id) ? ' data-recommended' : ''} data-search="${escapeHtml(haystack)}" ${added ? "disabled" : ""}><span class="info"><span class="name">${escapeHtml(item.name)}${recommended.has(item.id) ? '<small class="exercise-recommendation">推荐</small>' : ''}</span><span class="meta">${escapeHtml(item.bodyPart)} · ${escapeHtml(item.equipment)}${count ? ` · 练过 ${count} 次` : ""}${otherDays ? ` · ${escapeHtml(otherDays)}` : ""}</span></span><span class="exercise-state">${added ? "已添加" : "+ 添加"}</span></button>`;
