@@ -21,6 +21,47 @@ function shell(point, friendly = true) {
   return { x: point.x, y: point.y, vx: 0, vy: 0, friendly };
 }
 
+test('触屏点按选最近的车，拖动掠过砖墙和敌车只改路线', () => {
+  const state = sandbox();
+  state.enemies = [target('heavy', 114), target('scout', 115, 2)];
+  const near = stepTankGame(state, { ...tankPoint(115), x: 183, tapRadius: 30 });
+  assert.equal(near.player.focus.id, 2);
+  const edge = stepTankGame(state, { ...tankPoint(115), x: 225, tapRadius: 30 });
+  assert.equal(edge.player.focus.id, 2);
+  const moved = stepTankGame(near, { ...tankPoint(115), moveOnly: true });
+  assert.equal(moved.player.focus, null);
+  assert.equal(moved.player.path.at(-1), 115);
+  const dragged = stepTankGame(moved, { ...tankPoint(104), moveOnly: true });
+  assert.equal(dragged.player.focus, null);
+  assert.equal(dragged.player.path.at(-1), 115);
+});
+
+test('静态地形复用，砖墙受击只更新受损格并保留上一帧', () => {
+  const state = sandbox();
+  const brick = state.blocks.find(block => block.type === 'brick');
+  assert.equal(advance(state, 60).blocks, state.blocks);
+  const hit = stepTankGame({ ...state, shells: [shell(brick)], effects: false });
+  assert.notEqual(hit.blocks, state.blocks);
+  assert.equal(hit.blocks.find(block => block.index === brick.index).hp, 1);
+  assert.equal(brick.hp, 2);
+  assert.equal(hit.particles.length, 0);
+  assert.equal(stepTankGame(hit).blocks, hit.blocks);
+});
+
+test('后关迫击炮预判前方两格并锁定落点，多辆车不会同时叠圈', () => {
+  const state = sandbox();
+  state.stage = 2;
+  state.player.path = [115, 114, 113];
+  state.enemies = [23, 31].map(index => ({ ...target('mortar', index, index), predict: true, reload: 0 }));
+  const next = stepTankGame(state);
+  assert.equal(next.strikes.length, 1);
+  assert.equal(next.strikes[0].x, tankPoint(114).x);
+  assert.equal(next.strikes[0].y, tankPoint(114).y);
+  const changed = advance(stepTankGame(next, tankPoint(127)), 45);
+  assert.equal(changed.strikes[0].x, next.strikes[0].x);
+  assert.equal(changed.strikes.length, 1);
+});
+
 test('开局等待操作，分批登陆，暂停冻结移动、射击与技能时间', () => {
   const ready = createTankGame();
   assert.equal(ready.status, 'ready');
@@ -103,6 +144,27 @@ test('自动选择最近可见目标，点击远车可集火，受阻时回退�
   assert.equal(hidden.player.blocked, true);
   assert.ok(hidden.shells[0].vx < 0);
   assert.equal(advance(auto, 35).enemies.some(item => item.id === close.id), false);
+});
+
+test('猫屋受威胁时自动回防，手动锁定仍优先', () => {
+  const state = sandbox();
+  state.blocks = [];
+  const near = target('scout', 125), siege = { ...target('heavy', 150, 2), reload: 0 };
+  state.enemies = [near, siege];
+  const defended = stepTankGame(state);
+  assert.ok(defended.enemies[1].siege);
+  assert.ok(defended.shells[0].vx > 0);
+  const focused = stepTankGame(state, near);
+  assert.ok(focused.shells[0].vx < 0);
+});
+
+test('连续改道时优先沿等长路线继续走，避免走半格再折返', () => {
+  const state = sandbox();
+  state.blocks = [];
+  const moved = advance(stepTankGame(state, tankPoint(115)), 5);
+  const changed = stepTankGame(moved, { ...tankPoint(116), moveOnly: true });
+  assert.deepEqual(changed.player.path, [115, 116]);
+  assert.ok(changed.player.y < moved.player.y);
 });
 
 test('迫击炮只在预警结束后命中旧位置，玩家可以在落弹前驶离', () => {

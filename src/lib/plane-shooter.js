@@ -84,7 +84,7 @@ export function createPlaneGame(random = Math.random) {
     message: '', messageTimer: 0, nextId: 1,
     player: { x: width / 2, y: height - 70, shield: 0, multi: 1, rapid: 0, wingman: 0, invincible: 0 },
     enemies: [], bullets: [], enemyBullets: [], drops: [], particles: [], boss: null,
-    bonusDropped: false, rocks: [], beams: [],
+    bonusDropped: false, rocks: [], beams: [], lockDelay: 0,
   };
   spawnWave(state, random);
   return state;
@@ -108,7 +108,7 @@ function spawnWave(state, random) {
     return {
       ...template, type, id: state.nextId++, x, y: -offset, lane: x, maxHp: template.hp,
       speed: template.speed + Math.min(58, (state.stage - 1) * 5),
-      phase: random() * Math.PI * 2, shotTimer: .7 + random() * .8,
+      phase: random() * Math.PI * 2, shotTimer: (state.stage === 1 && state.wave === 1 ? 1.2 : .7) + random() * .8,
     };
   });
 }
@@ -124,7 +124,7 @@ function advanceWave(state, random) {
     spawnWave(state, random);
     announce(state, state.wave === 2 ? '击碎金色浮岩' : '绕开钢岩 · 可挡弹');
   } else {
-    const hp = 42 + state.stage * 6;
+    const hp = 42 + Math.min(6, state.stage) * 6;
     state.phase = 'boss';
     state.boss = { x: width / 2, y: -60, hp, maxHp: hp, radius: 36, direction: 1 };
     startBossTier(state, 1);
@@ -132,6 +132,7 @@ function advanceWave(state, random) {
 }
 
 function burst(state, point, color, count, size = 3) {
+  if (state.effects === false) return;
   for (let index = 0; index < count; index++) {
     const angle = index * Math.PI * 2 / count;
     const speed = 40 + (index % 3) * 27;
@@ -206,23 +207,31 @@ function moveEnemy(state, enemy, delta) {
   const frequency = enemy.type === 'zigzag' ? 2.5 : 1.6;
   if (enemy.lane != null) enemy.x = enemy.lane + Math.sin(state.elapsed * frequency + enemy.phase) * sway;
   if (enemy.y < enemy.radius || enemy.y > height * .7 || enemy.type === 'supply') return;
+  // 俯冲和狙击错开锁定，避免同一瞬间要求玩家向两个方向躲避。
+  const firstStage = state.stage === 1;
   if (enemy.type === 'diver') {
-    if (enemy.y > 100) {
+    if (enemy.y > 100 && !state.lockDelay) {
       enemy.angle = Math.atan2(state.player.x - enemy.x, Math.max(200, state.player.y - enemy.y));
-      enemy.warning = .7;
+      enemy.warning = firstStage ? .84 : .7;
+      state.lockDelay = firstStage ? .95 : .55;
     }
     return;
   }
   enemy.shotTimer -= delta;
   if (enemy.shotTimer > 0) return;
-  const speed = 150 + Math.min(100, state.stage * 8);
+  const speed = firstStage ? 136 + state.wave * 7 : 150 + Math.min(80, state.stage * 8);
   if (enemy.type === 'sniper') {
+    if (state.lockDelay) return;
     enemy.angle = Math.atan2(state.player.x - enemy.x, state.player.y - enemy.y);
-    enemy.warning = .8;
+    enemy.warning = firstStage ? .9 : .8;
+    state.lockDelay = firstStage ? .95 : .55;
   } else if (enemy.type === 'gunship') {
     for (const angle of [-.38, 0, .38]) shoot(state, enemy, angle, speed);
   } else if (enemy.type === 'drone') {
     for (const offset of [-10, 10]) shoot(state, enemy, 0, speed, offset);
+  } else if (enemy.type === 'zigzag' && !firstStage) {
+    // 后关摆翼机从两侧斜射，不能一直沿着同一条纵线躲弹。
+    shoot(state, enemy, enemy.x < width / 2 ? .28 : -.28, speed);
   } else shoot(state, enemy, 0, speed);
   enemy.shotTimer = Math.max(1.6, 2.65 - state.stage * .1);
 }
@@ -234,7 +243,9 @@ function startBossTier(state, tier) {
   boss.tier = tier;
   boss.round = 0;
   boss.hitTimer = 0;
-  boss.shotTimer = .48;
+  // 换装时收起旧激光，给切换目标和辨认下一轮攻击留出时间。
+  state.beams = [];
+  boss.shotTimer = tier === 1 ? .65 : state.stage === 1 ? 1.15 : .85;
   boss.aim = null;
   boss.pods = [-1, 1].map(side => ({ x: boss.x + side * 54, y: boss.y + 11, side, radius: 15, hp, maxHp: hp, hitTimer: 0 }));
   if (tier === 2 && state.stage >= 2) sendGate(state);
@@ -246,9 +257,13 @@ function bossAttack(state) {
   const pattern = bossPatterns[boss.tier - 1][boss.round % 3];
   const speed = 149 + boss.tier * 14 + Math.min(45, state.stage * 5);
   if (pattern === 'beam') {
-    // 每束光固定在预警位置，双轨之间始终留出可通过的间隙。
+    // 岩阵还在场时给绿色通道留出空间，双轨仍保持固定间距。
+    const gate = state.rocks.find(rock => rock.gapX != null);
     const lane = clamp(state.player.x, 30, width - 30);
-    const lanes = boss.tier === 2 ? [lane] : [lane, lane < width / 2 ? lane + 126 : lane - 126];
+    let lanes = boss.tier === 2 ? [lane] : [lane, lane < width / 2 ? lane + 126 : lane - 126];
+    if (gate && lanes.some(x => Math.abs(x - gate.gapX) < 52)) {
+      lanes = boss.tier === 2 ? [width - gate.gapX] : [117, 243].map(x => x + (gate.gapX < width / 2 ? 66 : -66));
+    }
     for (const x of lanes) state.beams.push({ x, radius: 18, warning: .95, life: .52 });
   } else if (pattern === 'lock') {
     if (!boss.aim) {
@@ -418,7 +433,7 @@ export function stepPlaneGame(previous, input = {}, delta = 1 / 60, random = Mat
     drops: previous.drops.map(drop => ({ ...drop, y: drop.y + 58 * delta })),
     particles: previous.particles.filter(item => item.life > delta).map(item => ({ ...advancePoint(item, delta), life: item.life - delta })),
     fireTimer: remaining(previous.fireTimer), comboTimer: remaining(previous.comboTimer),
-    messageTimer: remaining(previous.messageTimer), waveDelay: remaining(previous.waveDelay),
+    messageTimer: remaining(previous.messageTimer), waveDelay: remaining(previous.waveDelay), lockDelay: remaining(previous.lockDelay),
   };
   if (!state.comboTimer) state.combo = 0;
   if (!state.fireTimer) fire(state);

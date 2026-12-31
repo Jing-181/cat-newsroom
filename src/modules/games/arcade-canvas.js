@@ -1,6 +1,27 @@
 // 空战和守岛沿用同一位飞行员、星光和装备标记，路径只解析一次。
 const paths = new Map();
 const fullCircle = Math.PI * 2;
+
+// 每个战场只保留一张逻辑分辨率的底图，地形或画质变化时原地重绘。
+export function cachedBackground({ width, height }, paint) {
+  const layers = new WeakMap();
+  return (context, key) => {
+    let layer = layers.get(context);
+    if (!layer) {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      layer = { canvas, brush: canvas.getContext('2d', { alpha: false }) };
+      layers.set(context, layer);
+    }
+    if (layer.key !== key) {
+      paint(layer.brush, key);
+      layer.key = key;
+    }
+    context.drawImage(layer.canvas, 0, 0);
+  };
+}
+
 export function shape(context, path, color, outline) {
   if (!paths.has(path)) paths.set(path, new Path2D(path));
   const graphic = paths.get(path);

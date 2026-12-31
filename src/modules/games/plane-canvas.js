@@ -1,8 +1,8 @@
 import { ENEMY_TYPES, PLANE_FIELD, POWERUPS, wingmanPosition } from '../../lib/plane-shooter.js';
-import { circle, drawDrop, drawPilot, drawStars, ring, shape } from './arcade-canvas.js';
+import { cachedBackground, circle, drawDrop, drawPilot, drawStars, ring, shape } from './arcade-canvas.js';
 
 const { width, height } = PLANE_FIELD;
-const stars = Array.from({ length: 84 }, (_, index) => ({
+const stars = Array.from({ length: 42 }, (_, index) => ({
   x: (index * 137 + 20) % width, y: (index * 247) % height, size: index % 7 === 0 ? 1.6 : .8, speed: 12 + index % 4 * 9,
 }));
 const hulls = {
@@ -15,7 +15,7 @@ const hulls = {
   supply: 'M-18 -7 Q-18 -15 -10 -15 H10 Q18 -15 18 -7 V5 L9 15 H-9 L-18 5Z',
 };
 
-function drawSky(context, time, ready) {
+function drawSky(context, ready) {
   const sky = context.createLinearGradient(0, 0, 86, height);
   sky.addColorStop(0, '#101e45');
   sky.addColorStop(.56, '#18557a');
@@ -27,6 +27,9 @@ function drawSky(context, time, ready) {
   glow.addColorStop(1, '#1b698600');
   context.fillStyle = glow;
   context.fillRect(0, 0, width, height);
+}
+
+function drawClouds(context, time, ready) {
   for (const star of stars) {
     const y = (star.y + time * star.speed) % height;
     context.fillStyle = star.size > 1 ? '#b6fffbb3' : '#dcffff87';
@@ -42,6 +45,12 @@ function drawSky(context, time, ready) {
     context.restore();
   }
 }
+
+// 渐变只铺一次，低负载时连同星光和云带一起缓存。
+const drawBackdrop = cachedBackground(PLANE_FIELD, (brush, still) => {
+  drawSky(brush, false);
+  if (still) drawClouds(brush, 0, false);
+});
 
 function drawFighter(context, x, y, scale, time) {
   context.save();
@@ -221,11 +230,14 @@ function drawBoss(context, boss) {
 export function drawPlaneScene(context, state, reducedMotion) {
   const time = reducedMotion ? 0 : state.elapsed;
   context.lineJoin = 'round';
-  drawSky(context, time, state.status === 'ready');
   if (state.status === 'ready') {
+    drawSky(context, true);
+    drawClouds(context, 0, true);
     drawLaunch(context);
     return;
   }
+  drawBackdrop(context, reducedMotion);
+  if (!reducedMotion) drawClouds(context, time, false);
   const gate = state.rocks.find(rock => rock.gapX != null);
   if (gate) drawGate(context, gate);
   for (const beam of state.beams) drawBeam(context, beam);

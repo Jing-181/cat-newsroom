@@ -30,7 +30,11 @@ test("岛景异步加载，支持低功耗、静态回退和卸载清理", () =>
   assert.match(scene, /document.hidden/);
   assert.match(scene, /cancelAnimationFrame\(animation\)/);
   assert.match(scene, /renderer.dispose\(\)/);
-  assert.match(read('css/isle-modules.css'), /\.isle-stage\.still canvas.*island.webp/);
+  assert.match(component, /<img class="isle-preview" src="..\/assets\/island.webp"/);
+  assert.match(read('css/isle-modules.css'), /\.isle-stage\.ready:not\(\.still\) \.isle-preview.*display: none/);
+  assert.match(scene, /listen\(window,'pageshow',resume\)/);
+  assert.match(scene, /listen\(document,'visibilitychange',resume\)/);
+  assert.match(scene, /function resume\(\).*refreshLight=true.*repaint\(\).*redraw\(\)/s);
 });
 
 test('试色沿用常驻场景，只有确认毛色写入本机外观偏好', () => {

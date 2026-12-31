@@ -8,6 +8,7 @@ const icons = { multi: ChevronsUp, rapid: Zap, wingman: Plane, shield: Shield };
 const labels = { ready: '开始飞行', paused: '继续飞行', gameover: '再飞一局' };
 const game = {
   mode: 'plane', field: PLANE_FIELD, follow: planePosition, instructions: '移动鼠标或单指拖动，自动开火',
+  touchInstructions: '拖动画面或装备栏，自动开火',
   labels, pauseTitle: '飞行暂停',
   create: createPlaneGame, start: startPlaneGame, step: stepPlaneGame, draw: drawPlaneScene, describe,
 };

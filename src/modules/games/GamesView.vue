@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, RotateCcw, Undo2 } from 'lucide-vue-next';
-import { BOARD_SIZE, createInitialBoard, playTurn, validState } from '../../lib/game-2048.js';
+import { BOARD_SIZE, createInitialBoard, playTurn, swipeDirection, validState } from '../../lib/game-2048.js';
 import ArcadeRoom from './ArcadeRoom.vue';
 import MergeBadge from './MergeBadge.vue';
 
@@ -16,7 +16,8 @@ const boardRef = ref(null);
 const undoStack = shallowRef([]);
 const moving = ref(false);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-let pointerStart, animationTimer, queuedMove;
+let pointerStart, animationTimer;
+const queuedMoves = [];
 let nextTileId = 0;
 
 function freshGame(best = 0) {
@@ -47,7 +48,7 @@ const tilePosition = index => ({ '--col': index % BOARD_SIZE, '--row': Math.floo
 function move(direction) {
   if (game.value.over || game.value.won) return;
   if (moving.value) {
-    queuedMove = direction;
+    if (queuedMoves.length < 2) queuedMoves.push(direction);
     return;
   }
   const previous = game.value;
@@ -63,23 +64,21 @@ function move(direction) {
     landed.push({ id: merged ? nextTileId++ : sources.get(indices[0]).id, index: target, value, merged });
     return indices.map(index => ({ ...sources.get(index), index: target, merged: false }));
   });
-  landed.push({ id: nextTileId++, index: spawn.index, value: spawn.value });
+  landed.push({ id: nextTileId++, index: spawn.index, value: spawn.value, spawned: true });
   moving.value = true;
   animationTimer = window.setTimeout(() => {
     tiles.value = landed.sort((first, second) => first.index - second.index);
     moving.value = false;
-    if (queuedMove) {
-      const next = queuedMove;
-      queuedMove = null;
-      animationTimer = window.setTimeout(() => move(next), 0);
-    }
+    // 连滑依次执行，某个方向无法移动也不吞掉后续输入。
+    while (queuedMoves.length && !moving.value) move(queuedMoves.shift());
   }, reduced.matches ? 0 : 150);
 }
 
 function restore(state, stack) {
   clearTimeout(animationTimer);
   moving.value = false;
-  queuedMove = null;
+  queuedMoves.length = 0;
+  pointerStart = null;
   game.value = state;
   tiles.value = createTiles(state.board);
   undoStack.value = stack;
@@ -108,17 +107,19 @@ function keydown(event) {
 
 function pointerDown(event) {
   if (!event.isPrimary || event.button !== 0 || event.target.closest('button')) return;
-  pointerStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  pointerStart = { id: event.pointerId, x: event.clientX, y: event.clientY, width: boardRef.value.clientWidth };
   boardRef.value.setPointerCapture(event.pointerId);
 }
 
-function pointerUp(event) {
+function pointerSwipe(event) {
   if (pointerStart?.id !== event.pointerId) return;
-  const dx = event.clientX - pointerStart.x;
-  const dy = event.clientY - pointerStart.y;
-  pointerStart = null;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
-  move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+  const direction = swipeDirection(event.clientX - pointerStart.x, event.clientY - pointerStart.y, pointerStart.width);
+  if (direction || event.type === 'pointerup') pointerStart = null;
+  if (direction) move(direction);
+}
+
+function cancelSwipe(event) {
+  if (pointerStart?.id === event.pointerId) pointerStart = null;
 }
 
 onMounted(() => window.addEventListener('keydown', keydown));
@@ -133,16 +134,16 @@ onBeforeUnmount(() => {
     :progress="progress" hint="滑动棋盘或点方向键，合并相同的小猫。拼出 2048 后还能继续挑战。" @navigate="emit('navigate', $event)">
     <template #stage><span class="game-target">{{ tileName(maxTile) }} · {{ maxTile }}</span></template>
     <div ref="boardRef" class="game-board" role="grid" tabindex="0" autofocus aria-label="猫窝 2048 棋盘，可用方向按钮、鼠标拖动或键盘方向键操作"
-      @pointerdown="pointerDown" @pointerup="pointerUp" @pointercancel="pointerStart = null" @lostpointercapture="pointerStart = null" @contextmenu.prevent>
+      @pointerdown="pointerDown" @pointermove="pointerSwipe" @pointerup="pointerSwipe" @pointercancel="cancelSwipe" @lostpointercapture="cancelSwipe" @contextmenu.prevent>
       <div class="game-grid" aria-hidden="true"><i v-for="index in BOARD_SIZE * BOARD_SIZE" :key="index"></i></div>
-      <TransitionGroup name="game-tile" tag="div" class="game-tiles">
+      <div class="game-tiles">
         <div v-for="tile in tiles" :key="tile.id" class="game-tile" role="gridcell" :aria-label="`${tile.value}，${tileName(tile.value)}`"
-          :class="[`level-${Math.min(11, Math.log2(tile.value))}`, { merged: tile.merged, large: tile.value >= 1024 }]"
+          :class="[`level-${Math.min(11, Math.log2(tile.value))}`, { merged: tile.merged, spawned: tile.spawned, large: tile.value >= 1024 }]"
           :style="tilePosition(tile.index)">
           <MergeBadge :value="tile.value" />
           <strong>{{ tile.value }}</strong><small>{{ tileName(tile.value) }}</small>
         </div>
-      </TransitionGroup>
+      </div>
       <div v-if="!moving && (game.won || game.over)" class="game-overlay" role="status">
         <h2>{{ game.won ? '猫屿拼出来了！' : '这局先到这里' }}</h2>
         <p>{{ game.moves }} 步 · {{ game.score.toLocaleString() }} 分</p>
@@ -169,9 +170,10 @@ onBeforeUnmount(() => {
 .game-grid i { background: #c8ffef1e; }
 .game-tile {
   --cell: calc((100% - var(--gap) * 3) / 4);
-  position: absolute; left: calc(var(--col) * (var(--cell) + var(--gap))); top: calc(var(--row) * (var(--cell) + var(--gap)));
+  position: absolute; top: 0; left: 0;
+  translate: calc(var(--col) * (100% + var(--gap))) calc(var(--row) * (100% + var(--gap)));
   display: grid; place-content: center; justify-items: center; width: var(--cell); height: var(--cell); color: #45332d; text-align: center; white-space: nowrap;
-  transition: left var(--dur-fast) var(--ease-out), top var(--dur-fast) var(--ease-out);
+  transition: translate var(--dur-fast) var(--ease-out);
 }
 .game-tile svg { width: 11cqw; height: 6.8cqw; margin-bottom: .55cqw; color: #ffa85c; }
 .game-tile strong { font: 800 7.6cqw/1 var(--font-sans); letter-spacing: -.045em; }
@@ -191,11 +193,10 @@ onBeforeUnmount(() => {
 .level-9 { background: linear-gradient(145deg, #ccf8ff, #4dc1d4); color: #164855; }
 .level-10 { background: linear-gradient(145deg, #ffe1a7, #ef743b); }
 .level-11 { background: linear-gradient(145deg, #655baf, #274c78); color: #ffefb8; }
-.game-tile-enter-active { animation: tile-spawn var(--dur-fast) var(--ease-out); }
-.game-tile-enter-active.merged { z-index: 1; animation: tile-pop var(--dur-base) var(--ease-out); }
-.game-tile-leave-active { display: none; }
+.game-tile.spawned { animation: tile-spawn var(--dur-fast) var(--ease-out); }
+.game-tile.merged { z-index: 1; animation: tile-pop var(--dur-base) var(--ease-out); }
 @keyframes tile-spawn { from { opacity: .35; transform: scale(.56); } }
-@keyframes tile-pop { 0% { transform: scale(.94); } 42% { transform: scale(1.09); filter: brightness(1.22); } }
+@keyframes tile-pop { 0% { transform: scale(.94); } 42% { transform: scale(1.09); } }
 .game-overlay { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; background: #09213bd9; backdrop-filter: blur(5px); color: #fff5d9; }
 .game-overlay h2 { font: 800 7cqw/1.2 var(--font); }
 .game-target { color: #ffda79; font-size: 12px; font-weight: 700; }
@@ -212,6 +213,6 @@ onBeforeUnmount(() => {
   .game-tile svg { width: 13cqw; height: 8cqw; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .game-tile, .game-tile-enter-active, .game-tile-enter-active.merged { transition: none; animation: none; }
+  .game-tile, .game-tile.spawned, .game-tile.merged { transition: none; animation: none; }
 }
 </style>

@@ -47,7 +47,9 @@
 .isle { font: 15px/1.5 'PingFang SC', system-ui, sans-serif; }
 .isle-ui { display: contents; }
 .isle-stage:not(.ready), .isle-stage.still { opacity: 1; }
-.isle-stage:not(.ready) canvas, .isle-stage.still canvas { background: url('../src/assets/island.webp') center / contain no-repeat; }
+.isle-stage .isle-preview { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.isle-stage.ready:not(.still) .isle-preview { display: none; }
+.isle-stage.still canvas { visibility: hidden; }
 .isle-ui .profile :is(img, span), .island-settings .avatar :is(img, span) { width: 100%; height: 100%; object-fit: cover; }
 .isle-ui .hello .back { pointer-events: auto; }
 .isle-ui .map-pin { font-weight: 650; }

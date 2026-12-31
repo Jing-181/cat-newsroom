@@ -562,9 +562,13 @@ export function mountScene(canvas,options){
   const listeners=new AbortController()
   const listen=(node,type,handler,capture=false)=>node.addEventListener(type,handler,{capture,signal:listeners.signal})
   let animation, lost=false
+  // 显存紧张时先尝试关闭多重采样，仍保留可交互的 3D 场景。
   const gl=canvas.getContext('webgl2',{antialias:true,alpha:true,preserveDrawingBuffer:false,powerPreference:'low-power'})
+    || canvas.getContext('webgl2',{antialias:false,alpha:true})
   if(!gl){stage.classList.add('still');canvas.tabIndex=-1;canvas.setAttribute('aria-label','猫屿静态预览');return}
   const renderer=new Three.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true})
+  let shaderFailed=false
+  renderer.debug.onShaderError=()=>{shaderFailed=true}
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=Three.PCFSoftShadowMap
   renderer.shadowMap.autoUpdate=false
@@ -617,8 +621,21 @@ export function mountScene(canvas,options){
     if(pendingWidth!==canvas.width){refreshLight=true;redraw()}
   }
   const onResize=new ResizeObserver(repaint);onResize.observe(stage)
-  const onVisibility=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;redraw()});onVisibility.observe(stage)
-  listen(document,'visibilitychange',redraw)
+  // Safari 从后台、页面缓存或隐藏的游戏底层恢复时，旧画布可能已被清空。
+  function resume(){
+    cancelAnimationFrame(animation)
+    animation=0
+    if(!visible||document.hidden)return
+    refreshLight=true
+    repaint()
+    redraw()
+  }
+  const onVisibility=new IntersectionObserver(entries=>{
+    visible=entries[entries.length-1].isIntersecting
+    resume()
+  });onVisibility.observe(stage)
+  listen(document,'visibilitychange',resume)
+  listen(window,'pageshow',resume)
   repaint()
   const projected=new Three.Vector3(),vertical=new Three.Vector3(0,1,0)
   const placePins=()=>{
@@ -784,17 +801,29 @@ export function mountScene(canvas,options){
     })
     renderer.shadowMap.needsUpdate=refreshLight||moving||changes||coatChanged||jump<.75
     if(pendingWidth&&pendingWidth!==canvas.width)renderer.setSize(pendingWidth,Math.floor(pendingWidth/1.5025),false)
-    renderer.render(scene,camera)
+    try {
+      renderer.render(scene,camera)
+    } catch {
+      showPreview()
+      return
+    }
+    if(shaderFailed||gl.isContextLost())return showPreview()
     refreshLight=false
-    if(!stage.classList.contains('ready'))stage.classList.add('ready')
+    if(!stage.classList.contains('ready')){
+      stage.classList.add('ready')
+      stage.classList.remove('still')
+    }
   }
-  listen(canvas,'webglcontextlost',event=>{
-    event.preventDefault()
+  function showPreview(){
     lost=true
+    cancelAnimationFrame(animation)
+    animation=0
+    stage.classList.remove('ready')
     stage.classList.add('still')
     for(const [marker] of targetPins)marker?.removeAttribute('style')
-  })
-  listen(canvas,'webglcontextrestored',()=>{stage.classList.remove('still');lost=false;refreshLight=true;redraw()})
+  }
+  listen(canvas,'webglcontextlost',event=>{event.preventDefault();showPreview()})
+  listen(canvas,'webglcontextrestored',()=>{lost=false;shaderFailed=false;resume()})
   return {
     redraw,
     reset(){spin=goal=0;redraw()},

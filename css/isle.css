@@ -70,7 +70,7 @@
 }
 .night .gulls{color:white}
 .night .reef{filter:brightness(.59) hue-rotate(33deg)}
-.night .isle-stage.still canvas{filter:brightness(.73) hue-rotate(14deg)}
+.night .isle-preview{filter:brightness(.73) hue-rotate(14deg)}
 :where(.isle-ui) .isle-scene{width:var(--space);top:52%;transition:width .62s cubic-bezier(.25,.95,.26,1),top .48s ease}
 :where(.isle-ui) .isle-stage{width:min(106%,111vh)}
 .isle-inner:not(.wide) .isle-stage{width:min(123%,96vh)}

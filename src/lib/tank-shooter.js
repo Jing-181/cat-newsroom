@@ -116,7 +116,15 @@ function route(state, from, to, enemy = false) {
 function command(state, input) {
   const player = state.player;
   const units = state.boss ? [...state.enemies, state.boss] : state.enemies;
-  const enemy = units.find(unit => distance(input, unit) < unit.radius + 8);
+  // 触屏扩大点按范围；重叠时优先离指尖最近的目标。
+  let enemy, nearest = Infinity;
+  if (!input.moveOnly) for (const unit of units) {
+    const gap = distance(input, unit);
+    if (gap < nearest && gap <= Math.max(unit.radius + 8, input.tapRadius || 0)) {
+      enemy = unit;
+      nearest = gap;
+    }
+  }
   if (enemy) {
     if (enemy.guarded) return announce(state, '先击毁护卫车');
     player.focus = { id: enemy.id };
@@ -124,6 +132,7 @@ function command(state, input) {
   }
   const index = address(clamp(Math.floor(input.x / cell), 0, columns - 1), clamp(Math.floor((input.y - margin) / cell), 2, rows - 1));
   const block = state.blocks.find(item => item.index === index);
+  if (block && input.moveOnly) return;
   if (block?.type === 'brick') {
     player.focus = { index };
     return;
@@ -131,12 +140,19 @@ function command(state, input) {
   if (block) return announce(state, block.type === 'water' ? '浅滩拦车 · 炮弹可以飞过' : '钢板挡弹 · 从侧面绕行');
   if (index === baseCell) return;
   player.focus = null;
-  if (player.path.at(-1) === index) return;
+  if ((player.path.at(-1) ?? player.index) === index) return;
   const first = player.path[0];
   const path = route(state, player.index, index);
   if (index !== player.index && !path.length) return;
   // 转弯先回到格心，避免斜穿墙角。沿原方向拖动时不折返。
-  if (first != null && path[0] !== first && distance(player, tankPoint(player.index)) > .1) path.unshift(player.index);
+  if (first != null && path[0] !== first && distance(player, tankPoint(player.index)) > .1) {
+    const forward = route(state, first, index);
+    if (forward.length && forward.length < path.length) {
+      player.path = [first, ...forward];
+      return;
+    }
+    path.unshift(player.index);
+  }
   player.path = path;
 }
 
@@ -185,8 +201,17 @@ function drivePlayer(state, delta) {
   const blocked = chosen && !clearShot(state, player, chosen);
   if (blocked && !player.blocked) announce(state, '射线受阻 · 换个位置');
   player.blocked = !!blocked;
-  const target = chosen && !blocked ? chosen
-    : targets.filter(unit => clearShot(state, player, unit)).sort((left, right) => distance(player, left) - distance(player, right))[0];
+  // 仍以手动锁定为先，自动炮塔优先拦截已经对准猫屋的敌车。
+  let target = chosen && !blocked ? chosen : null;
+  if (!target) {
+    let priority = Infinity;
+    for (const unit of targets) {
+      const rank = distance(player, unit) - (unit.siege ? TANK_FIELD.width + TANK_FIELD.height : 0);
+      if (rank >= priority || !clearShot(state, player, unit)) continue;
+      priority = rank;
+      target = unit;
+    }
+  }
   if (!target) {
     if (player.path.length) player.angle = player.heading;
     return;
@@ -217,32 +242,49 @@ function markStrike(state, point, radius, warning) {
   state.strikes.push({ x: point.x, y: point.y, radius, warning, duration: warning });
 }
 
+// 后关迫击炮交替瞄准当前位置与前方两格，红圈生成后不追踪玩家。
+function artilleryTarget(state, unit) {
+  const path = state.player.path;
+  if (state.stage === 1 || !unit.predict || path.length < 2) return state.player;
+  return tankPoint(path[1]);
+}
+
 function driveEnemy(state, unit, delta) {
   const artillery = unit.type === 'mortar';
   const heavy = unit.type === 'heavy';
   const range = distance(unit, state.base);
-  const siege = range < 175 && clearShot(state, unit, state.base, heavy);
-  const target = siege ? state.base : state.player;
   if (unit.warning > 0) {
     unit.warning -= delta;
     if (unit.warning <= 0) {
       for (const offset of heavy ? [-.1, .1] : [0]) fire(state, unit, unit.angle + offset, heavy ? 164 : 185, false);
-      unit.reload = TANK_TYPES[unit.type].reload;
+      unit.reload = TANK_TYPES[unit.type].reload - Math.min(.55, (state.stage - 1) * .1);
+      unit.siege = false;
     }
     return;
   }
+  const siege = !artillery && range < 175 && clearShot(state, unit, state.base, heavy);
+  const target = siege ? state.base : state.player;
   unit.reload -= delta;
   if (unit.reload <= 0 && artillery) {
-    markStrike(state, state.player, 40, 1.35);
-    unit.reload = TANK_TYPES.mortar.reload;
+    if (!state.strikes.length) {
+      markStrike(state, artilleryTarget(state, unit), 40, state.stage === 1 ? 1.35 : 1.2);
+      unit.predict = !unit.predict;
+      unit.reload = TANK_TYPES.mortar.reload;
+    }
   } else if (unit.reload <= 0 && (siege || (distance(unit, target) < 318 && clearShot(state, unit, target)))) {
     unit.angle = angleTo(unit, target);
-    unit.warning = heavy ? .82 : .56;
+    unit.siege = siege;
+    unit.warning = (heavy ? .82 : .56) + (state.stage === 1 ? .15 : 0);
     return;
   }
   if (unit.next == null && !siege && !(artillery && unit.y >= 186)) {
-    const next = route(state, unit.index, baseCell, true)[0];
-    if (next !== baseCell) unit.next = next;
+    // 路被队友占住时稍后再试，避免每一帧都搜索整张地图。
+    unit.retry = (unit.retry || 0) - delta;
+    if (unit.retry <= 0) {
+      const next = route(state, unit.index, baseCell, true)[0];
+      if (next != null && next !== baseCell) unit.next = next;
+      else unit.retry = .2;
+    }
   }
   if (unit.next != null && moveTo(unit, unit.next, delta)) unit.next = null;
   unit.angle = artillery || siege ? angleTo(unit, target) : unit.heading;
@@ -267,10 +309,12 @@ function driveBoss(state, delta) {
   if (boss.reload > 0) return;
   if (boss.round % 2 === 0) boss.warning = .8;
   else {
-    markStrike(state, state.player, 46, 1.15);
+    markStrike(state, state.player, 46, state.stage === 1 ? 1.35 : 1.15);
     if (boss.tier === 2) {
       const side = state.player.x < TANK_FIELD.width / 2 ? 1 : -1;
-      markStrike(state, { x: state.player.x + side * 95, y: state.player.y }, 38, 1.35);
+      const ahead = state.stage > 1 && state.player.path.length >= 3 ? tankPoint(state.player.path[2]) : null;
+      const fallback = { x: state.player.x + side * 105, y: state.player.y };
+      markStrike(state, ahead && distance(ahead, state.player) > 95 ? ahead : fallback, 38, 1.55);
     }
   }
   boss.round++;
@@ -278,6 +322,7 @@ function driveBoss(state, delta) {
 }
 
 function burst(state, origin, color, count = 8) {
+  if (state.effects === false) return;
   for (let index = 0; index < count; index++) {
     const angle = Math.PI * 2 * index / count, speed = 55 + (index % 3) * 29;
     state.particles.push({ x: origin.x, y: origin.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, color, life: .35 });
@@ -349,10 +394,14 @@ function resolveShells(state, delta) {
     shell.y += shell.vy * delta;
     if (shell.x < 0 || shell.x > TANK_FIELD.width || shell.y < 0 || shell.y > TANK_FIELD.height) return false;
     const edge = cell / 2 - 1 + shellRadius;
-    const block = state.blocks.find(item => item.type !== 'water' && item.hp > 0 && Math.abs(shell.x - item.x) <= edge && Math.abs(shell.y - item.y) <= edge);
+    const block = state.blocks.find(item => item.type !== 'water' && Math.abs(shell.x - item.x) <= edge && Math.abs(shell.y - item.y) <= edge);
     if (block) {
-      block.hp--;
-      burst(state, shell, block.type === 'brick' ? '#ffbc82' : '#bedaf3', block.hp ? 3 : 9);
+      // 地形仅在砖墙受击时换引用，让未变化的地图复用同一张底图。
+      if (block.type === 'brick') {
+        state.blocks = block.hp === 1 ? state.blocks.filter(item => item !== block)
+          : state.blocks.map(item => item === block ? { ...item, hp: item.hp - 1 } : item);
+      }
+      burst(state, shell, block.type === 'brick' ? '#ffbc82' : '#bedaf3', block.hp === 1 ? 9 : 3);
       return false;
     }
     const touches = unit => distance(shell, unit) <= shellRadius + unit.radius;
@@ -366,7 +415,6 @@ function resolveShells(state, delta) {
     burst(state, shell, '#ffdf8e', 4);
     return false;
   });
-  state.blocks = state.blocks.filter(block => block.hp > 0);
   state.enemies = state.enemies.filter(unit => unit.hp > 0);
 }
 
@@ -411,7 +459,7 @@ function advanceWave(state) {
     announce(state, state.wave === 2 ? '红圈是落弹区 · 及时驶离' : '重甲车来袭 · 留意猫屋');
   } else {
     state.phase = 'boss';
-    const hp = 16 + state.stage * 4;
+    const hp = 16 + Math.min(6, state.stage) * 4;
     state.boss = { id: state.nextId++, x: TANK_FIELD.width / 2, y: 65, type: 'boss', hp, maxHp: hp, tier: 1,
       direction: 1, angle: Math.PI / 2, radius: 30, points: 1400, color: '#ff877c', reload: 1.2, round: 0, spread: [-.25, 0, .25] };
     announce(state, '潮汐重炮 · 躲开红线与落弹区');
@@ -431,7 +479,7 @@ export function stepTankGame(previous, input, delta = 1 / 60) {
     waveDelay: remaining(previous.waveDelay), comboTimer: remaining(previous.comboTimer),
     player: { ...player, path: [...player.path], invincible: remaining(player.invincible), rapid: remaining(player.rapid), reload: remaining(player.reload) },
     base: { ...previous.base, invincible: remaining(previous.base.invincible) }, boss: previous.boss && copy(previous.boss),
-    blocks: previous.blocks.map(copy), enemies: previous.enemies.map(copy), queue: previous.queue.map(copy), shells: previous.shells.map(copy),
+    enemies: previous.enemies.map(copy), queue: previous.queue.map(copy), shells: previous.shells.map(copy),
     particles: previous.particles.filter(item => item.life > delta).map(item => ({ ...item, x: item.x + item.vx * delta, y: item.y + item.vy * delta, life: item.life - delta })),
     strikes: previous.strikes.map(copy), drops: [...previous.drops],
   };

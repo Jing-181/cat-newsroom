@@ -186,6 +186,51 @@ function hitAt(point, damage = 1) {
   return { x: point.x, y: point.y, vx: 0, vy: 0, radius: 4, damage };
 }
 
+test('首关锁定错开，后关摆翼机从左右斜射', () => {
+  const game = emptyField();
+  game.enemies = ['diver', 'sniper'].map((type, index) => ({ ...ENEMY_TYPES[type], type, x: 60 + index * 240, y: 118, shotTimer: 0 }));
+  const warned = stepPlaneGame(game);
+  assert.ok(warned.enemies[0].warning > .8);
+  assert.ok(!warned.enemies[1].warning);
+  const later = advance(warned, 60);
+  assert.ok(later.enemies[0].diving && later.enemies[1].warning > 0);
+  game.enemies = [60, 300].map(x => ({ ...ENEMY_TYPES.zigzag, type: 'zigzag', x, y: 120, shotTimer: 0 }));
+  assert.ok(stepPlaneGame(game).enemyBullets.every(bullet => bullet.vx === 0));
+  assert.deepEqual(stepPlaneGame({ ...game, stage: 2 }).enemyBullets.map(bullet => Math.sign(bullet.vx)), [1, -1]);
+});
+
+test('首领换阶段清理旧光束，岩阵经过时保留绿色通道', () => {
+  const game = bossEncounter();
+  game.stage = 2;
+  game.beams = [{ x: 150, radius: 18, warning: .7, life: .52 }];
+  game.boss.pods.forEach(pod => { pod.hp = 0; });
+  game.bullets = [hitAt(game.boss, 100)];
+  const next = stepPlaneGame(game);
+  assert.equal(next.beams.length, 0);
+  assert.ok(next.boss.shotTimer > .8);
+  const gap = next.rocks[0].gapX;
+  next.rocks.forEach(rock => { rock.y = 430; });
+  next.boss.shotTimer = 0;
+  const warned = stepPlaneGame(next, { x: gap });
+  assert.equal(warned.beams.length, 1);
+  assert.ok(Math.abs(warned.beams[0].x - gap) >= 52);
+  next.boss.tier = 3;
+  const pair = stepPlaneGame(next, { x: gap });
+  assert.equal(pair.beams.length, 2);
+  assert.ok(pair.beams.every(beam => Math.abs(beam.x - gap) >= 52));
+  assert.equal(Math.abs(pair.beams[0].x - pair.beams[1].x), 126);
+});
+
+test('关闭粒子不改变拾取、得分或碰撞', () => {
+  const game = emptyField();
+  game.drops = [{ type: 'rapid', radius: 14, x: 180, y: 570 }];
+  game.enemyBullets = [hitAt(game.player)];
+  const full = stepPlaneGame(game);
+  assert.ok(full.particles.length > 0);
+  const light = stepPlaneGame({ ...game, effects: false });
+  assert.deepEqual(light, { ...full, particles: [], effects: false });
+});
+
 test('三波覆盖七种敌机，首领三种形态结束后从下一关第一波开始', () => {
   let game = startPlaneGame(createPlaneGame(fixedRandom));
   const types = new Set();

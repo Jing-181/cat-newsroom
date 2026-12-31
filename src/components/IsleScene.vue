@@ -44,6 +44,8 @@ defineExpose({ rotate });
   <div class="isle-scene">
     <div class="isle-stage">
       <div class="reef"></div>
+      <!-- WebKit 回收画布时仍能独立显示岛景，首帧成功后再收起。 -->
+      <img class="isle-preview" src="../assets/island.webp" alt="" draggable="false" />
       <canvas ref="canvas" tabindex="0" aria-label="猫屿。左右拖动或按方向键转动，按空格让小猫跳起来" @keydown.left.prevent="rotate(-.28)" @keydown.right.prevent="rotate(.28)" @keydown.space.prevent="pet"></canvas>
       <button data-pin="windmill" @click="scene?.blow()" aria-label="吹动风车" title="吹一阵风"></button>
       <button data-pin="ducks" @click="scene?.callDucks()" aria-label="招呼小鸭" title="招呼小鸭"></button>

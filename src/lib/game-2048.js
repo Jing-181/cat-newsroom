@@ -4,6 +4,14 @@ export const WIN_VALUE = 2048;
 
 const directions = new Set(['up', 'right', 'down', 'left']);
 
+// 短滑先确认主轴，接近对角线时等手指继续移动，避免轻触误判。
+export function swipeDirection(dx, dy, width) {
+  const horizontal = Math.abs(dx), vertical = Math.abs(dy);
+  if (Math.max(horizontal, vertical) < Math.min(18, Math.max(11, width * .04))) return;
+  if (horizontal > vertical * 1.2) return dx > 0 ? 'right' : 'left';
+  if (vertical > horizontal * 1.2) return dy > 0 ? 'down' : 'up';
+}
+
 export function emptyBoard() {
   return Array(BOARD_SIZE * BOARD_SIZE).fill(0);
 }

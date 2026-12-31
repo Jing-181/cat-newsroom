@@ -68,6 +68,9 @@ const dock = computed(() => (compact.value ? mobileDock : desktopDock).map(key =
 const active = computed(() => ({ exerciseAtlas: 'sport', insight: 'timeline' })[props.page] || props.page);
 const space = computed(() => spaceByKey[props.page]);
 const inArcade = computed(() => arcadeKeys.includes(props.page));
+// 直达游戏时跳过 3D 资源，已访问过小岛则保留场景和视角。
+const sceneRequested = ref(!inArcade.value);
+watch(inArcade, playing => { if (!playing) sceneRequested.value = true; });
 const date = computed(() => localDateKey(now.value));
 const greeting = computed(() => {
   const hour = now.value.getHours();
@@ -135,8 +138,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="isle" :class="{ night, wide, expanded, quiet: !motion, 'isle-inner': page !== 'home', nopins: !markers }" :data-space="page">
-    <div class="isle-ui">
-      <IsleScene ref="scene" :page="page" :motion="motion && !inArcade" :night="night" :flowers="flowers" :focus="pomo.running" :coat="preview || coat" @navigate="go" />
+    <div v-show="!inArcade" class="isle-ui">
+      <IsleScene v-if="sceneRequested" ref="scene" :page="page" :motion="motion && !inArcade" :night="night" :flowers="flowers" :focus="pomo.running" :coat="preview || coat" @navigate="go" />
       <header class="headbar">
         <div class="lefthead">
           <button class="isle-logo" @click="go('home')" :aria-label="CONFIG.owner + '首页'">

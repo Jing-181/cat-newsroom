@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyMove, canMove, createInitialBoard, mergeLine, moveBoard, spawnTile, validState } from '../src/lib/game-2048.js';
+import { applyMove, canMove, createInitialBoard, mergeLine, moveBoard, spawnTile, swipeDirection, validState } from '../src/lib/game-2048.js';
+
+test('短滑随棋盘宽度调整，轻颤与对角线不提前出手', () => {
+  assert.equal(swipeDirection(8, 3, 210), undefined);
+  assert.equal(swipeDirection(26, 24, 320), undefined);
+  assert.equal(swipeDirection(14, 2, 320), 'right');
+  assert.equal(swipeDirection(14, 2, 490), undefined);
+  assert.equal(swipeDirection(-20, 4, 490), 'left');
+  assert.equal(swipeDirection(0, -16, 390), 'up');
+  assert.equal(swipeDirection(10, 16, 390), 'down');
+});
 
 test('2048 合并同一行时每个数字只合并一次', () => {
   assert.deepEqual(mergeLine([2, 2, 2, 2]), { line: [4, 4, 0, 0], score: 8 });

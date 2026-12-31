@@ -1,5 +1,5 @@
 import { TANK_FIELD, TANK_SUPPLIES, tankPoint } from '../../lib/tank-shooter.js';
-import { circle, drawDrop, drawPilot, drawStars, ring, shape } from './arcade-canvas.js';
+import { cachedBackground, circle, drawDrop, drawPilot, drawStars, ring, shape } from './arcade-canvas.js';
 
 const { width, height, cell } = TANK_FIELD;
 const ink = '#102b46';
@@ -69,7 +69,7 @@ function drawLaunch(context) {
   }
 }
 
-function drawGround(context, state, time) {
+function drawTerrain(context, blocks) {
   const sand = context.createLinearGradient(0, 0, 0, height);
   sand.addColorStop(0, '#153c5c');
   sand.addColorStop(.55, '#236062');
@@ -89,6 +89,13 @@ function drawGround(context, state, time) {
       context.fillRect(x + 4, y + 1, 2, 3);
     }
   }
+  for (const block of blocks) if (block.type !== 'water') drawBlock(context, block, 0);
+}
+
+// 只缓存当前地图，水纹、登陆预警和猫屋耐久仍按实况绘制。
+const drawMap = cachedBackground(TANK_FIELD, drawTerrain);
+function drawGround(context, state, time) {
+  drawMap(context, state.blocks);
   for (const spawn of state.queue) {
     if (spawn.delay > 1.2) continue;
     const { x, y } = tankPoint(spawn.index);
@@ -98,7 +105,7 @@ function drawGround(context, state, time) {
     shape(context, 'M-9 -7 0 -2 9 -7 V-2 L0 4 -9 -2Z M-9 1 0 6 9 1 V6 L0 12 -9 6Z', '#ffb372');
     context.restore();
   }
-  for (const block of state.blocks) drawBlock(context, block, time);
+  for (const block of state.blocks) if (block.type === 'water') drawBlock(context, block, time);
   drawBase(context, state.base);
 }
 
@@ -204,10 +211,12 @@ function drawTank(context, unit, time) {
 function drawWarnings(context, state, units) {
   context.save();
   context.setLineDash([6, 5]);
-  context.lineWidth = 1.6;
-  context.strokeStyle = '#ff9c94';
   for (const unit of units) {
     if (!(unit.warning > 0)) continue;
+    // 瞄准猫屋时把危险标记落在基地上，窄屏也能分辨回防时机。
+    if (unit.siege) ring(context, state.base.x, state.base.y, 26 + unit.warning * 10, '#ff887e', 3);
+    context.strokeStyle = unit.siege ? '#ff887e' : '#ff9c94';
+    context.lineWidth = unit.siege ? 2.4 : 1.6;
     for (const offset of unit.spread || (unit.type === 'heavy' ? [-.1, .1] : [0])) {
       context.beginPath();
       context.moveTo(unit.x, unit.y);
@@ -216,6 +225,8 @@ function drawWarnings(context, state, units) {
     }
   }
   for (const strike of state.strikes) {
+    // 外圈标出车体中心必须离开的范围，内圈收缩表示倒计时。
+    ring(context, strike.x, strike.y, strike.radius + state.player.radius, '#ffb99a', 1.5);
     circle(context, strike.x, strike.y, strike.radius, '#ff526b55');
     ring(context, strike.x, strike.y, strike.radius, '#ff8b7d', 2);
     ring(context, strike.x, strike.y, strike.radius * strike.warning / strike.duration, '#ffdf80', 2);

@@ -78,11 +78,16 @@ onBeforeUnmount(() => {
   overflow: hidden; overscroll-behavior: contain; border: none; background: transparent;
   color: var(--ink-text); font: 14px/1.5 var(--font-sans); font-variant-numeric: tabular-nums; user-select: none;
 }
-.arcade-room::backdrop { background: #071e37b3; backdrop-filter: blur(12px); }
+/* 静态夜空不需要逐帧模糊背后整座小岛。 */
+.arcade-room::backdrop {
+  background: radial-gradient(circle, #ffe4a55c 1px, transparent 1.6px) 0 0 / 139px 131px,
+    radial-gradient(circle, #adf7ff40 1px, transparent 1.5px) 24px 8px / 89px 97px,
+    radial-gradient(ellipse at 50% 100%, #206974, #163555 58%, #0b203b);
+}
 .arcade-room :is(p, h1, h2) { margin: 0; }
 .arcade-room button {
   display: inline-flex; justify-content: center; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px;
-  cursor: pointer; color: inherit; font: 700 14px/1 var(--font-sans); border: none; border-radius: var(--radius-pill);
+  cursor: pointer; touch-action: manipulation; color: inherit; font: 700 14px/1 var(--font-sans); border: none; border-radius: var(--radius-pill);
   background: transparent; transition: background var(--dur-fast) var(--ease-out);
 }
 .arcade-room button:disabled { opacity: .45; cursor: default; }
